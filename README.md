@@ -32,7 +32,7 @@ Demo kokoaa siivousvuorot ja tilaukset samaan näkymään, jotta työnjohtaja vo
 
 ## 4. Käynnistysohje
 
-Tarvitset Node.js-version **22.12 tai uudemman 22.x-version** tai **24.x-version tai uudemman** sekä npm:n.
+Tarvitset Node.js-version **22.19 tai uudemman 22.x-version** tai **24.x-version tai uudemman** sekä npm:n.
 
 ```powershell
 npm install
