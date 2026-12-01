@@ -2,7 +2,7 @@
 
 ## 1. Kokeile näin
 
-**Demolinkki:** GitHub Pages -versiota ei ole vielä julkaistu. Kun projektin GitHub-repositorio on yhdistetty Pagesiin, osoite on `https://<käyttäjä>.github.io/<repositorio>/`.
+**Demolinkki (täydennä julkaisun jälkeen):** `https://<käyttäjä>.github.io/<repositorio>/`
 
 **Lähdekoodi:** tämä paikallinen Git-repositorio. Julkinen lähdekoodilinkki syntyy, kun repositorio julkaistaan GitHubiin alla olevilla komennoilla.
 
@@ -10,11 +10,11 @@ Kirjautumista tai demotunnuksia ei tarvita.
 
 **Kolmen minuutin kokeilupolku**
 
-1. Avaa **Vuorot** ja paina **Poikkeustilanne: sairaus**.
-2. Valitse työntekijä, merkitse poissaolo ja katso korvaajaehdotukset.
-3. Hyväksy sopiva ehdotus. Vuoron tilaksi vaihtuu ratkaistu.
-4. Kokeile lisätä tai muokata vuoroa niin, että valitset jo varatun tai osaamisvaatimukseen sopimattoman työntekijän. Sovellus näyttää estävän syyn.
-5. Avaa muutosloki ja peru viimeisin muutos.
+1. Avaa **Vuorot** ja valitse **Poikkeustilanne: sairaus**.
+2. Merkitse Liisa sairaaksi ja tarkista korvaajaehdotukset.
+3. Hyväksy Oona korvaajaksi.
+4. Muokkaa toista vuoroa ja yritä osoittaa siihen samaan aikaan jo työskentelevä Aisha. Sovellus näyttää päällekkäisyysvirheen.
+5. Avaa muutosloki ja peru viimeisin onnistunut muutos.
 
 ## 2. Ratkaistu ongelma
 
@@ -76,7 +76,9 @@ Kehityspalvelin näyttää paikallisen osoitteen (yleensä `http://localhost:517
 
 ## 7. Testaus
 
-`npm test` ajaa 29 Vitest-testiä. Ne kattavat vuorojen päällekkäisyydet, osaamisvaatimukset, työaika- ja lepoaikarajat, korvaajaehdotukset, sopimusvuorojen ja kalenteripäivien laskennan, versionoidun selaintallennuksen, hash-navigoinnin, tallennusvirheen ilmoituksen sekä esimerkkidatan vaaditut poikkeustilanteet.
+`npm test` ajaa 46 Vitest-testiä. Ne kattavat vuorojen kelpoisuuden ja korvaajaehdotukset, sopimusvuorojen luonnin ja synkronoinnin, peruuttamisen, poikkeuspäivät, kalenterin viikkonumeroinnin, tallennuksen ja esimerkkidatan. `npm run lint` ja `npm run build` on myös ajettu.
+
+Selaimessa kokeiltiin sairastumisen ja korvaajan työnkulku, virheellinen vuoro-osoitus ja peruminen sekä tilauslomakkeen virheilmoitus. Näppäimistökäyttöä kokeiltiin lomakkeessa sekä viikko- ja kuukausinäkymässä. Näkymän leveyksiä tarkistettiin selaimessa 1440, 768 ja 375 pikselissä; tarkistusta ei tehty oikeilla laitteilla. Ruudunlukijatestausta ei tehty.
 
 ## 8. Tunnetut rajoitteet ja keskeneräiset asiat
 

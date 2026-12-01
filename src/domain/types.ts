@@ -86,6 +86,7 @@ export interface ChangeLogEntry {
   message: string
   reason: string
   snapshot: DemoSnapshot
+  orders: CleaningOrder[]
 }
 
 export interface DemoSnapshot {

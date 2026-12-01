@@ -6,7 +6,6 @@ export function startOfMondayWeek(date: string): Date {
 }
 
 export function monthGridDays(year: number, monthIndex: number): string[] {
-  const first = new Date(year, monthIndex, 1, 12)
   const start = startOfMondayWeek(`${year}-${String(monthIndex + 1).padStart(2, '0')}-01`)
   const days: string[] = []
   for (let index = 0; index < 42; index++) {
@@ -17,6 +16,13 @@ export function monthGridDays(year: number, monthIndex: number): string[] {
     const d = String(date.getDate()).padStart(2, '0')
     days.push(`${y}-${m}-${d}`)
   }
-  void first
   return days
+}
+
+export function isoWeekNumber(date: Date): number {
+  const value = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
+  const day = value.getUTCDay() || 7
+  value.setUTCDate(value.getUTCDate() + 4 - day)
+  const yearStart = new Date(Date.UTC(value.getUTCFullYear(), 0, 1))
+  return Math.ceil((((value.getTime() - yearStart.getTime()) / 86400000) + 1) / 7)
 }

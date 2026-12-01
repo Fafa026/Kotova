@@ -1,6 +1,11 @@
 import type { CleaningOrder, DemoSnapshot, Shift, Worker } from '../domain/types'
 
 export const STORAGE_VERSION = 1
+export const DEMO_STORAGE_KEYS = {
+  workforce: 'kotova-workforce-demo',
+  orders: 'kotova-cleaning-orders',
+  guideDismissed: 'kotova-demo-guide-dismissed',
+} as const
 
 export interface LoadResult<T> {
   data: T
@@ -133,6 +138,15 @@ export function loadDemo<T>(
 export function saveDemo<T>(key: string, data: T): boolean {
   try {
     localStorage.setItem(key, JSON.stringify({ version: STORAGE_VERSION, data }))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function clearDemoStorage(): boolean {
+  try {
+    Object.values(DEMO_STORAGE_KEYS).forEach(key => localStorage.removeItem(key))
     return true
   } catch {
     return false

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadDemo, saveDemo, STORAGE_VERSION } from '../data/storage'
+import { clearDemoStorage, DEMO_STORAGE_KEYS, loadDemo, saveDemo, STORAGE_VERSION } from '../data/storage'
 
 const isString = (value: unknown): value is string => typeof value === 'string'
 
@@ -37,5 +37,16 @@ describe('versioned demo storage', () => {
 
     expect(loadDemo('test', 'fallback', isString)).toEqual({ data: 'fallback', recovered: true })
     expect(saveDemo('test', 'demo')).toBe(false)
+  })
+
+  it('clears only the application storage keys', () => {
+    saveDemo(DEMO_STORAGE_KEYS.workforce, 'workers')
+    saveDemo(DEMO_STORAGE_KEYS.orders, 'orders')
+    localStorage.setItem('unrelated', 'keep')
+
+    expect(clearDemoStorage()).toBe(true)
+    expect(localStorage.getItem(DEMO_STORAGE_KEYS.workforce)).toBeNull()
+    expect(localStorage.getItem(DEMO_STORAGE_KEYS.orders)).toBeNull()
+    expect(localStorage.getItem('unrelated')).toBe('keep')
   })
 })

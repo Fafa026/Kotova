@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CleaningOrder, CleaningType, Location, OrderStatus, Recurrence, Worker } from '../domain/types'
 import { today } from '../data/shifts'
+import { useModalDialog } from '../hooks/useModalDialog'
 
 interface OrdersPageProps {
   orders: CleaningOrder[]
@@ -60,9 +61,24 @@ export function OrdersPage({ orders, workers, onSave, onDelete, onCreateShift, o
   const [editing, setEditing] = useState<CleaningOrder | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [createMessage, setCreateMessage] = useState('')
+  const [createMessageRole, setCreateMessageRole] = useState<'status' | 'alert'>('status')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [automaticDate, setAutomaticDate] = useState(dateFilter || today)
   const [automaticMessage, setAutomaticMessage] = useState('')
+  const [automaticMessageRole, setAutomaticMessageRole] = useState<'status' | 'alert'>('status')
+  const orderDialogRef = useRef<HTMLDialogElement>(null)
+  useModalDialog(Boolean(editing), orderDialogRef)
+
+  useEffect(() => {
+    const firstError = Object.keys(errors)[0]
+    if (firstError) document.getElementById(`order-field-${firstError}`)?.focus()
+  }, [errors])
+
+  function fieldErrorProps(field: string) {
+    return errors[field]
+      ? { 'aria-invalid': true, 'aria-describedby': `order-error-${field}` }
+      : {}
+  }
   const filtered = useMemo(() => orders
     .filter(order => {
       const haystack = `${order.customerName} ${order.locationName} ${order.address}`.toLowerCase()
@@ -151,13 +167,15 @@ export function OrdersPage({ orders, workers, onSave, onDelete, onCreateShift, o
 
   function createShift() {
     if (!selected) return
-    setCreateMessage(onCreateShift(selected).message)
+    const result = onCreateShift(selected)
+    setCreateMessage(result.message)
+    setCreateMessageRole(result.success ? 'status' : 'alert')
   }
 
   return (
     <main className="mx-auto max-w-[1280px] px-5 py-7 lg:px-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div><p className="text-xs font-black uppercase tracking-widest text-slate-400">Asiakaspalvelu</p><h1 className="mt-1 text-3xl font-black tracking-tight">Tilaukset</h1></div>
+        <div><p className="text-xs font-black uppercase tracking-widest text-slate-600">Asiakaspalvelu</p><h1 className="mt-1 text-3xl font-black tracking-tight">Tilaukset</h1></div>
         <button className="h-11 rounded-lg bg-[#1d4b9a] px-4 text-sm font-extrabold text-white" onClick={openNew}>+ Uusi tilaus</button>
       </div>
 
@@ -195,12 +213,16 @@ export function OrdersPage({ orders, workers, onSave, onDelete, onCreateShift, o
           <button
             type="button"
             className="h-10 rounded-lg bg-[#1d4b9a] px-4 text-sm font-black text-white"
-            onClick={() => setAutomaticMessage(onCreateAutomatic(automaticDate).message)}
+            onClick={() => {
+              const result = onCreateAutomatic(automaticDate)
+              setAutomaticMessage(result.message)
+              setAutomaticMessageRole(result.created ? 'status' : 'alert')
+            }}
           >
             Luo vuorot
           </button>
         </div>
-        {automaticMessage && <p className="w-full text-sm font-bold text-slate-700" role="status">{automaticMessage}</p>}
+        {automaticMessage && <p className="w-full text-sm font-bold text-slate-700" role={automaticMessageRole}>{automaticMessage}</p>}
       </section>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -212,20 +234,31 @@ export function OrdersPage({ orders, workers, onSave, onDelete, onCreateShift, o
             const worker = workers.find(item => item.id === order.preferredWorkerId)
             return (
               <button key={order.id} type="button" onClick={() => { setSelectedId(order.id); setCreateMessage('') }} className={`grid w-full gap-2 border-b border-slate-100 px-4 py-4 text-left text-sm hover:bg-slate-50 md:grid-cols-[95px_1.3fr_1fr_72px_110px_105px] md:items-center md:gap-3 ${selected?.id === order.id ? 'bg-[#edf3fc]' : 'bg-white'}`}>
-                <span className="font-bold">{order.date}<span className="block text-xs text-slate-500">{order.startTime}</span></span>
-                <span><strong className="block">{order.customerName}</strong><span className="block text-xs text-slate-500">{order.locationName}</span><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-black ${order.orderType === 'sopimus' ? 'bg-[#edf3fc] text-[#1d4b9a]' : 'bg-slate-100 text-slate-600'}`}>{order.orderType === 'sopimus' ? '↻ Sopimus' : '• Kertatilaus'}</span></span>
+                <span className="font-bold">{order.date}<span className="block text-xs text-slate-600">{order.startTime}</span></span>
+                <span><strong className="block">{order.customerName}</strong><span className="block text-xs text-slate-600">{order.locationName}</span><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-black ${order.orderType === 'sopimus' ? 'bg-[#edf3fc] text-[#1d4b9a]' : 'bg-slate-100 text-slate-600'}`}>{order.orderType === 'sopimus' ? '↻ Sopimus' : '• Kertatilaus'}</span></span>
                 <span>{order.cleaningType}</span><span>{order.duration} h</span>
                 <span className="text-xs">{worker?.name ?? 'Ei toivottua'}</span>
                 <span className={`w-fit rounded-full px-2 py-1 text-xs font-black ${order.status === 'vuoroitettu' ? 'bg-emerald-100 text-emerald-700' : order.status === 'peruttu' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'}`}>{order.status}</span>
               </button>
             )
-          }) : <div className="p-10 text-center text-sm text-slate-500">Ei hakuehtoja vastaavia tilauksia.</div>}
+          }) : (
+            <div className="p-8 text-center text-sm text-slate-700" role="status">
+              <p>Ei hakuehtoja vastaavia tilauksia. Tyhjennä haku tai suodattimet, tai luo uusi tilaus.</p>
+              <button
+                type="button"
+                className="mt-3 rounded-lg border border-slate-300 px-3 py-2 font-bold"
+                onClick={() => { setSearch(''); setDateFilter(''); setStatusFilter(''); setTypeFilter('') }}
+              >
+                Tyhjennä haku ja suodattimet
+              </button>
+            </div>
+          )}
         </section>
 
-        {selected && (
+        {selected ? (
           <aside className="h-fit rounded-xl border border-slate-200 bg-white p-5">
             <div className="flex items-start justify-between gap-3">
-              <div><p className="text-xs font-black uppercase text-slate-400">{selected.number}</p><h2 className="mt-1 text-xl font-black">{selected.locationName}</h2></div>
+              <div><p className="text-xs font-black uppercase text-slate-500">{selected.number}</p><h2 className="mt-1 text-xl font-black">{selected.locationName}</h2></div>
               <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-black">{selected.status}</span>
             </div>
             <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
@@ -279,34 +312,46 @@ export function OrdersPage({ orders, workers, onSave, onDelete, onCreateShift, o
                 </section>
               )
             })()}
-            {createMessage && <p className="mt-4 rounded-lg border border-slate-200 p-3 text-sm font-bold" role="status">{createMessage}</p>}
+            {createMessage && <p className="mt-4 rounded-lg border border-slate-200 p-3 text-sm font-bold" role={createMessageRole}>{createMessage}</p>}
             <div className="mt-5 flex flex-wrap gap-2">
               {selected.status !== 'vuoroitettu' && selected.status !== 'peruttu' && <button className="rounded-lg bg-[#1d4b9a] px-3 py-2 text-sm font-black text-white" onClick={createShift}>Luo vuoro tilauksesta</button>}
               {selected.linkedShiftId && <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold" onClick={() => onOpenShift(selected.linkedShiftId!)}>Avaa vuoro</button>}
               <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold" onClick={() => { setEditing(selected); setErrors({}) }}>Muokkaa</button>
             </div>
           </aside>
+        ) : (
+          <aside className="h-fit rounded-xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-700">
+            Valitse tilaus listalta tai luo uusi tilaus aloittaaksesi.
+          </aside>
         )}
       </div>
 
       {editing && (
-        <dialog open className="fixed inset-0 z-50 m-auto max-h-[92vh] w-[min(760px,calc(100vw-32px))] overflow-y-auto rounded-2xl border-0 p-0 shadow-2xl">
+        <dialog ref={orderDialogRef} className="fixed inset-0 z-50 m-auto max-h-[92vh] w-[min(760px,calc(100vw-32px))] overflow-y-auto rounded-2xl border-0 p-0 shadow-2xl" aria-labelledby="order-dialog-heading" onCancel={event => { event.preventDefault(); setEditing(null) }}>
           <form className="p-6" onSubmit={saveForm}>
-            <div className="flex items-start justify-between"><div><p className="text-xs font-black uppercase text-slate-400">{orders.some(order => order.id === editing.id) ? 'Muokkaa tilausta' : 'Uusi tilaus'}</p><h2 className="mt-1 text-xl font-black">{editing.number}</h2></div><button type="button" className="grid h-8 w-8 place-items-center rounded-full bg-slate-100" onClick={() => setEditing(null)} aria-label="Sulje">×</button></div>
+            <div className="flex items-start justify-between"><div><p className="text-xs font-black uppercase text-slate-500">{orders.some(order => order.id === editing.id) ? 'Muokkaa tilausta' : 'Uusi tilaus'}</p><h2 id="order-dialog-heading" className="mt-1 text-xl font-black">{editing.number}</h2></div><button type="button" className="grid h-8 w-8 place-items-center rounded-full bg-slate-100" onClick={() => setEditing(null)} aria-label="Sulje">×</button></div>
+            {Object.keys(errors).length > 0 && (
+              <p className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-bold text-red-800" role="alert">
+                Tarkista lomake. Virheelliset kentät on merkitty ja ensimmäinen niistä on kohdistettu.
+              </p>
+            )}
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               {([
                 ['customerName','Asiakkaan nimi *','text',editing.customerName],
-              ] as const).map(([name,label,type,value]) => <label key={name} className="grid gap-1 text-sm font-bold">{label}<input name={name} type={type} defaultValue={value} className="h-11 rounded-lg border border-slate-200 px-3" />{errors[name] && <span className="text-xs text-red-700">{errors[name]}</span>}</label>)}
+              ] as const).map(([name,label,type,value]) => <label key={name} className="grid gap-1 text-sm font-bold">{label}<input id={`order-field-${name}`} name={name} type={type} defaultValue={value} {...fieldErrorProps(name)} className="h-11 rounded-lg border border-slate-200 px-3" />{errors[name] && <span id={`order-error-${name}`} className="text-xs font-bold text-red-800">{errors[name]}</span>}</label>)}
               <label className="grid gap-1 text-sm font-bold">Kotiasunnon kohde *
                 <select
+                  id="order-field-locationName"
                   name="location"
                   defaultValue={locations.find(location => location.name === editing.locationName || location.address === editing.address)?.id ?? locations[0]?.id}
+                  {...fieldErrorProps('locationName')}
                   className="h-11 rounded-lg border border-slate-200 px-3"
                 >
                   {locations.map(location => (
                     <option key={location.id} value={location.id}>{location.name} — {location.address}</option>
                   ))}
                 </select>
+                {errors.locationName && <span id="order-error-locationName" className="text-xs font-bold text-red-800">{errors.locationName}</span>}
               </label>
               <label className="grid gap-1 text-sm font-bold">Siivouksen tyyppi *<select name="cleaningType" defaultValue={editing.cleaningType} className="h-11 rounded-lg border border-slate-200 px-3">{cleaningTypes.map(type => <option key={type}>{type}</option>)}</select></label>
               <label className="grid gap-1 text-sm font-bold">Tila<select name="status" defaultValue={editing.status} className="h-11 rounded-lg border border-slate-200 px-3">{statuses.map(status => <option key={status}>{status}</option>)}</select></label>
@@ -342,15 +387,15 @@ export function OrdersPage({ orders, workers, onSave, onDelete, onCreateShift, o
                 <input name="contractStart" type="date" defaultValue={editing.contractStart ?? editing.date} className="h-11 rounded-lg border border-slate-200 px-3" />
               </label>
               <label className="grid gap-1 text-sm font-bold">Sopimuksen päättymispäivä
-                <input name="contractEnd" type="date" defaultValue={editing.contractEnd ?? ''} className="h-11 rounded-lg border border-slate-200 px-3" />
-                {errors.contractEnd && <span className="text-xs text-red-700">{errors.contractEnd}</span>}
+                <input id="order-field-contractEnd" name="contractEnd" type="date" defaultValue={editing.contractEnd ?? ''} {...fieldErrorProps('contractEnd')} className="h-11 rounded-lg border border-slate-200 px-3" />
+                {errors.contractEnd && <span id="order-error-contractEnd" className="text-xs font-bold text-red-800">{errors.contractEnd}</span>}
               </label>
-              <label className="grid gap-1 text-sm font-bold sm:col-span-2">Tarkempi kuvaus *<textarea name="description" defaultValue={editing.description} className="min-h-20 rounded-lg border border-slate-200 px-3 py-2" />{errors.description && <span className="text-xs text-red-700">{errors.description}</span>}</label>
-              <label className="grid gap-1 text-sm font-bold sm:col-span-2">Tehtävälista *<textarea name="tasks" defaultValue={editing.tasks.join('\n')} className="min-h-24 rounded-lg border border-slate-200 px-3 py-2" placeholder={'Yksi tehtävä per rivi\nImurointi\nWc-tilat'} />{errors.tasks && <span className="text-xs text-red-700">{errors.tasks}</span>}</label>
-              <label className="grid gap-1 text-sm font-bold">Pinta-ala m² *<input name="area" type="number" min="1" defaultValue={editing.area} className="h-11 rounded-lg border border-slate-200 px-3" />{errors.area && <span className="text-xs text-red-700">{errors.area}</span>}</label>
-              <label className="grid gap-1 text-sm font-bold">Arvioitu kesto h *<input name="duration" type="number" min="0.5" step="0.5" defaultValue={editing.duration} className="h-11 rounded-lg border border-slate-200 px-3" />{errors.duration && <span className="text-xs text-red-700">{errors.duration}</span>}</label>
-              <label className="grid gap-1 text-sm font-bold">Päivämäärä *<input name="date" type="date" defaultValue={editing.date} className="h-11 rounded-lg border border-slate-200 px-3" />{errors.date && <span className="text-xs text-red-700">{errors.date}</span>}</label>
-              <label className="grid gap-1 text-sm font-bold">Alkamisaika *<input name="startTime" type="time" defaultValue={editing.startTime} className="h-11 rounded-lg border border-slate-200 px-3" />{errors.startTime && <span className="text-xs text-red-700">{errors.startTime}</span>}</label>
+              <label className="grid gap-1 text-sm font-bold sm:col-span-2">Tarkempi kuvaus *<textarea id="order-field-description" name="description" defaultValue={editing.description} {...fieldErrorProps('description')} className="min-h-20 rounded-lg border border-slate-200 px-3 py-2" />{errors.description && <span id="order-error-description" className="text-xs font-bold text-red-800">{errors.description}</span>}</label>
+              <label className="grid gap-1 text-sm font-bold sm:col-span-2">Tehtävälista *<textarea id="order-field-tasks" name="tasks" defaultValue={editing.tasks.join('\n')} {...fieldErrorProps('tasks')} className="min-h-24 rounded-lg border border-slate-200 px-3 py-2" placeholder={'Yksi tehtävä per rivi\nImurointi\nWc-tilat'} />{errors.tasks && <span id="order-error-tasks" className="text-xs font-bold text-red-800">{errors.tasks}</span>}</label>
+              <label className="grid gap-1 text-sm font-bold">Pinta-ala m² *<input id="order-field-area" name="area" type="number" min="1" defaultValue={editing.area} {...fieldErrorProps('area')} className="h-11 rounded-lg border border-slate-200 px-3" />{errors.area && <span id="order-error-area" className="text-xs font-bold text-red-800">{errors.area}</span>}</label>
+              <label className="grid gap-1 text-sm font-bold">Arvioitu kesto h *<input id="order-field-duration" name="duration" type="number" min="0.5" step="0.5" defaultValue={editing.duration} {...fieldErrorProps('duration')} className="h-11 rounded-lg border border-slate-200 px-3" />{errors.duration && <span id="order-error-duration" className="text-xs font-bold text-red-800">{errors.duration}</span>}</label>
+              <label className="grid gap-1 text-sm font-bold">Päivämäärä *<input id="order-field-date" name="date" type="date" defaultValue={editing.date} {...fieldErrorProps('date')} className="h-11 rounded-lg border border-slate-200 px-3" />{errors.date && <span id="order-error-date" className="text-xs font-bold text-red-800">{errors.date}</span>}</label>
+              <label className="grid gap-1 text-sm font-bold">Alkamisaika *<input id="order-field-startTime" name="startTime" type="time" defaultValue={editing.startTime} {...fieldErrorProps('startTime')} className="h-11 rounded-lg border border-slate-200 px-3" />{errors.startTime && <span id="order-error-startTime" className="text-xs font-bold text-red-800">{errors.startTime}</span>}</label>
               <label className="grid gap-1 text-sm font-bold">Sallittu käynnin alku
                 <input name="allowedStartTime" type="time" defaultValue={editing.allowedStartTime ?? '08:00'} className="h-11 rounded-lg border border-slate-200 px-3" />
               </label>

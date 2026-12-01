@@ -1,4 +1,5 @@
 import type { CleaningOrder } from '../domain/types'
+import { getContractOccurrences } from '../domain/contracts'
 import { rebaseSampleDate } from './demoDates'
 
 const orderTemplates: CleaningOrder[] = [
@@ -110,7 +111,7 @@ const orderTemplates: CleaningOrder[] = [
 ]
 
 export function createSeedOrders(referenceDate: Date): CleaningOrder[] {
-  return orderTemplates.map(order => ({
+  const orders = orderTemplates.map(order => ({
     ...order,
     date: rebaseSampleDate(order.date, referenceDate),
     contractStart: order.contractStart
@@ -121,6 +122,25 @@ export function createSeedOrders(referenceDate: Date): CleaningOrder[] {
       : undefined,
     exceptionDays: order.exceptionDays?.map(date => rebaseSampleDate(date, referenceDate)),
   }))
+  return orders.map(order => {
+    if (order.orderType !== 'sopimus') return order
+    const startDate = order.contractStart ?? order.date
+    const horizon = new Date(`${startDate}T12:00:00`)
+    horizon.setDate(horizon.getDate() + 84)
+    const horizonEnd = `${horizon.getFullYear()}-${String(horizon.getMonth() + 1).padStart(2, '0')}-${String(horizon.getDate()).padStart(2, '0')}`
+    const occurrences = getContractOccurrences({
+      startDate,
+      endDate: order.contractEnd,
+      recurrence: order.contractRecurrence ?? 'joka_viikko',
+      weekday: order.weekday,
+      monthlyDay: order.monthlyDay,
+      monthlyRule: order.monthlyRule,
+    }, horizonEnd)
+    return {
+      ...order,
+      exceptionDays: occurrences[1] ? [occurrences[1]] : occurrences[0] ? [occurrences[0]] : [],
+    }
+  })
 }
 
 export const seedOrders = createSeedOrders(new Date())

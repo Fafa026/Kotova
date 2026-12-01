@@ -6,7 +6,7 @@ interface StatusBadgeProps {
 
 export function StatusBadge({ status }: StatusBadgeProps) {
   const content = {
-    normal: 'Normal',
+    normal: 'Suunniteltu',
     missing: 'Ei tekijää',
     resolved: 'Ratkaistu',
     unhandled: 'Hoitamaton',

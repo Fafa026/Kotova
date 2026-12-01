@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { locations } from './data/seed'
 import { generateExampleData } from './data/exampleData'
-import { isCleaningOrderList, isDemoSnapshot, loadDemo, saveDemo } from './data/storage'
+import { DEMO_STORAGE_KEYS, clearDemoStorage, isCleaningOrderList, isDemoSnapshot, loadDemo, saveDemo } from './data/storage'
 import { suggestReplacement } from './domain/replacement'
 import { validateAssignment } from './domain/validation'
 import type { ChangeLogEntry, DemoSnapshot, Shift, Worker } from './domain/types'
@@ -12,12 +12,15 @@ import type { WorkerPreferences } from './domain/types'
 import type { CleaningOrder } from './domain/types'
 import { OrdersPage } from './components/OrdersPage'
 import { WeeklyPage } from './components/WeeklyPage'
-import { generateShiftsForOrder } from './domain/shiftGeneration'
+import { scheduleOrderSave } from './domain/orderScheduling'
+import { undoLastChange } from './state/demoState'
+import { formatLocalDate } from './data/demoDates'
+import { useModalDialog } from './hooks/useModalDialog'
 import { hashForPage, pageFromHash } from './domain/routes'
 import type { AppPage } from './domain/routes'
 
-const STORAGE_KEY = 'kotova-workforce-demo'
-const ORDERS_KEY = 'kotova-cleaning-orders'
+const STORAGE_KEY = DEMO_STORAGE_KEYS.workforce
+const ORDERS_KEY = DEMO_STORAGE_KEYS.orders
 
 function isStoredSnapshot(value: unknown): value is DemoSnapshot {
   return isDemoSnapshot(value) &&
@@ -79,6 +82,14 @@ function horizonAfter84Days(date: string) {
   return `${y}-${m}-${d}`
 }
 
+function shouldShowDemoGuide(): boolean {
+  try {
+    return localStorage.getItem(DEMO_STORAGE_KEYS.guideDismissed) !== 'true'
+  } catch {
+    return true
+  }
+}
+
 function timeLabel(time: string) {
   return time
 }
@@ -101,6 +112,11 @@ function App() {
   const [weeklyOrderId, setWeeklyOrderId] = useState<string | null>(null)
   const [sicknessWorkerId, setSicknessWorkerId] = useState('')
   const [sicknessOpen, setSicknessOpen] = useState(false)
+  const [demoGuideOpen, setDemoGuideOpen] = useState(shouldShowDemoGuide)
+  const sicknessDialogRef = useRef<HTMLDialogElement>(null)
+  const shiftDialogRef = useRef<HTMLDialogElement>(null)
+  useModalDialog(sicknessOpen, sicknessDialogRef)
+  useModalDialog(Boolean(editing), shiftDialogRef)
 
   useEffect(() => {
     const syncPage = () => setActivePage(pageFromHash(window.location.hash))
@@ -154,6 +170,7 @@ function App() {
       message,
       reason,
       snapshot: copySnapshot(snapshot),
+      orders: structuredClone(orders),
     }
     setChangeLog(current => [entry, ...current])
     setSnapshot(next)
@@ -161,11 +178,13 @@ function App() {
   }
 
   function undoLast() {
-    const entry = changeLog[0]
-    if (!entry) return
-    setSnapshot(copySnapshot(entry.snapshot))
-    persistSnapshot(entry.snapshot)
-    setChangeLog(current => current.slice(1))
+    const next = undoLastChange({ snapshot, orders, log: changeLog })
+    if (next.log === changeLog) return
+    setSnapshot(next.snapshot)
+    setOrders(next.orders)
+    persistSnapshot(next.snapshot)
+    persistOrders(next.orders)
+    setChangeLog(next.log)
   }
 
   function resetDemo() {
@@ -175,8 +194,23 @@ function App() {
     setOrders(resetSeed.orders)
     setChangeLog([])
     setSelectedDate(resetSeed.today)
-    persistSnapshot(next)
-    persistOrders(resetSeed.orders)
+    setValidationMessage('')
+    setEditing(null)
+    setSicknessOpen(false)
+    setSicknessWorkerId('')
+    setDemoGuideOpen(true)
+    setStorageNotice(clearDemoStorage()
+      ? ''
+      : 'Selaimen tallennustilaa ei voitu tyhjentää. Nollaus näkyy tässä välilehdessä, mutta tallennetut tiedot voivat palautua päivityksen jälkeen.')
+  }
+
+  function dismissDemoGuide() {
+    setDemoGuideOpen(false)
+    try {
+      localStorage.setItem(DEMO_STORAGE_KEYS.guideDismissed, 'true')
+    } catch {
+      setStorageNotice('Ohje piilotettiin tässä välilehdessä, mutta selaimen tallennustilaan ei voitu tallentaa valintaa.')
+    }
   }
 
   function markSick(workerId: string) {
@@ -201,6 +235,7 @@ function App() {
       setValidationMessage(issues.map(issue => issue.message).join(' '))
       return
     }
+    setValidationMessage('')
     const nextShifts = snapshot.shifts.map(item =>
       item.id === shift.id ? { ...item, workerId: worker.id, status: 'resolved' as const } : item,
     )
@@ -285,64 +320,67 @@ function App() {
     let nextOrders = orders.some(item => item.id === order.id)
       ? orders.map(item => item.id === order.id ? order : item)
       : [...orders, order]
+    let nextShifts = snapshot.shifts
+    let shouldCommit = false
+    let changeMessage = ''
+    let changeReason = ''
 
     if (oldOrder?.linkedShiftId) {
-      const linkedShift = snapshot.shifts.find(shift => shift.id === oldOrder.linkedShiftId)
+      const linkedShift = nextShifts.find(shift => shift.id === oldOrder.linkedShiftId)
       if (linkedShift && (
         oldOrder.date !== order.date ||
         oldOrder.startTime !== order.startTime ||
         oldOrder.duration !== order.duration
       ) && window.confirm('Tilaus muutettiin vuoron luomisen jälkeen. Päivitetäänkö liittyvä vuoro uusilla tiedoilla?')) {
         const end = toEndTime(order.startTime, order.duration)
-        const nextShifts = snapshot.shifts.map(shift =>
+        nextShifts = nextShifts.map(shift =>
           shift.id === linkedShift.id
             ? { ...shift, date: order.date, start: order.startTime, end, status: 'normal' as const }
             : shift,
         )
-        const nextSnapshot = { workers: snapshot.workers, shifts: nextShifts }
-        setSnapshot(nextSnapshot)
-        persistSnapshot(nextSnapshot)
+        shouldCommit = true
+        changeMessage = `${order.number}: liittyvää vuoroa päivitettiin`
+        changeReason = 'Tilauksen muokkaus'
       }
     }
 
     if (order.status === 'peruttu' && oldOrder?.linkedShiftId) {
       if (window.confirm('Tilaus peruutettiin. Poistetaanko myös siihen liittyvä vuoro?')) {
-        const nextShifts = snapshot.shifts.filter(shift => shift.id !== oldOrder.linkedShiftId)
-        const nextSnapshot = { workers: snapshot.workers, shifts: nextShifts }
-        setSnapshot(nextSnapshot)
-        persistSnapshot(nextSnapshot)
+        nextShifts = nextShifts.filter(shift => shift.id !== oldOrder.linkedShiftId)
+        shouldCommit = true
+        changeMessage = `${order.number}: liittyvä vuoro poistettiin`
+        changeReason = 'Tilauksen peruutus'
         nextOrders = nextOrders.map(item =>
           item.id === order.id ? { ...item, linkedShiftId: null } : item,
         )
       }
     }
 
-    if (order.status === 'vuoroitettu') {
-      const generated = generateShiftsForOrder(
-        order,
-        snapshot.shifts,
-        snapshot.workers,
-        locations,
-        horizonAfter84Days(order.contractStart ?? order.date),
+    const today = formatLocalDate(new Date())
+    const generated = scheduleOrderSave(
+      oldOrder,
+      order,
+      nextShifts,
+      snapshot.workers,
+      locations,
+      today,
+      horizonAfter84Days(today),
+    )
+    if (generated) {
+      nextShifts = generated.shifts
+      const linkedShift = generated.shifts.find(shift =>
+        shift.linkedOrderId === order.id && shift.date >= today,
       )
-      if (generated.createdCount) {
-        const nextSnapshot = { workers: snapshot.workers, shifts: generated.shifts }
-        setSnapshot(nextSnapshot)
-        persistSnapshot(nextSnapshot)
-        commit(snapshot.workers, generated.shifts, `${order.number}: vuorot luotiin automaattisesti`, 'Tilauksen sopimus- tai vuoroitustila')
-      }
+      nextOrders = nextOrders.map(item =>
+        item.id === order.id ? { ...item, linkedShiftId: linkedShift?.id ?? null } : item,
+      )
+      shouldCommit = true
+      changeMessage = `${order.number}: vuorot päivitettiin automaattisesti`
+      changeReason = 'Tilauksen sopimus- tai vuoroitustila'
     }
 
+    if (shouldCommit) commit(snapshot.workers, nextShifts, changeMessage, changeReason)
     saveOrders(nextOrders)
-    if (
-      !order.linkedShiftId &&
-      order.preferredWorkerId &&
-      order.status !== 'peruttu'
-    ) {
-      window.setTimeout(() => {
-        createShiftFromOrder(order)
-      }, 0)
-    }
   }
 
   function deleteOrder(orderId: string) {
@@ -441,6 +479,7 @@ function App() {
         status: 'missing',
       }
 
+      let mandatoryPreferenceUnavailable = false
       if (order.preferredWorkerId) {
         const preferred = snapshot.workers.find(worker => worker.id === order.preferredWorkerId)
         if (preferred) {
@@ -450,23 +489,18 @@ function App() {
             candidate.workerId = preferred.id
             candidate.status = 'resolved'
           } else if (order.preferenceStrength === 'pakollinen') {
-            skipped++
-            continue
+            mandatoryPreferenceUnavailable = true
           }
         } else if (order.preferenceStrength === 'pakollinen') {
-          skipped++
-          continue
+          mandatoryPreferenceUnavailable = true
         }
       }
 
-      if (!candidate.workerId) {
+      if (!candidate.workerId && !mandatoryPreferenceUnavailable) {
         const suggestions = suggestReplacement(candidate, snapshot.workers, [...locations, location], workingShifts)
         if (suggestions.length) {
           candidate.workerId = suggestions[0].worker.id
           candidate.status = 'resolved'
-        } else if (order.preferenceStrength === 'pakollinen') {
-          skipped++
-          continue
         }
       }
 
@@ -522,29 +556,24 @@ function App() {
       status: 'missing',
     }
 
-    if (order.preferredWorkerId) {
-      const preferred = snapshot.workers.find(worker => worker.id === order.preferredWorkerId)!
+    let mandatoryPreferenceUnavailable = false
+    const preferred = order.preferredWorkerId
+      ? snapshot.workers.find(worker => worker.id === order.preferredWorkerId)
+      : undefined
+    if (preferred) {
       const dayOff = preferred.preferences?.dayOffs.includes(order.date) ?? false
       const preferredIssues = validateAssignment(preferred, candidate, snapshot.shifts, location)
-      if (preferred.sick || dayOff || preferredIssues.length) {
-        if (order.preferenceStrength === 'pakollinen') {
-          const reason = preferred.sick
-            ? 'on sairaana'
-            : dayOff
-              ? 'on vapaa kyseisenä päivänä'
-              : 'ei täytä vuoron ehtoja'
-          return {
-            success: false,
-            message: `Pakollinen toive ei toteudu: ${preferred.name} ${reason}. Vuoroa ei luotu.`,
-          }
-        }
-      } else {
+      if (!preferred.sick && !dayOff && !preferredIssues.length) {
         candidate.workerId = preferred.id
         candidate.status = 'resolved'
+      } else if (order.preferenceStrength === 'pakollinen') {
+        mandatoryPreferenceUnavailable = true
       }
+    } else if (order.preferredWorkerId && order.preferenceStrength === 'pakollinen') {
+      mandatoryPreferenceUnavailable = true
     }
 
-    if (!candidate.workerId) {
+    if (!candidate.workerId && !mandatoryPreferenceUnavailable) {
       const suggestions = suggestReplacement(candidate, snapshot.workers, [...locations, location], snapshot.shifts)
       if (suggestions.length) {
         candidate.workerId = suggestions[0].worker.id
@@ -554,10 +583,6 @@ function App() {
 
     if (!candidate.workerId) {
       candidate.status = 'missing'
-      const optionalFallback = order.preferenceStrength === 'toive'
-      if (!optionalFallback) {
-        return { success: false, message: 'Sopivaa tekijää ei löydy. Vuoroa ei luotu.' }
-      }
     }
 
     const nextShifts = [...snapshot.shifts, candidate]
@@ -596,8 +621,8 @@ function App() {
 
   return (
     <div className="min-h-screen bg-[#f5f8fc] text-[#202a3a]">
-      <header className="sticky top-0 z-30 h-[72px] border-b border-slate-200 bg-white">
-        <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between px-5 lg:px-8">
+      <header className="sticky top-0 z-30 min-h-[72px] border-b border-slate-200 bg-white">
+        <div className="mx-auto flex min-h-[72px] max-w-[1280px] flex-wrap items-center justify-between gap-y-2 px-4 py-2 lg:h-full lg:flex-nowrap lg:px-8 lg:py-0">
           <div className="flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-lg bg-[#1d4b9a] text-lg font-black text-white">K</div>
             <div>
@@ -605,34 +630,37 @@ function App() {
               <div className="text-xs text-slate-500">Vuorosuunnittelu</div>
             </div>
           </div>
-          <nav className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1" aria-label="Päänavigaatio">
+          <nav className="order-3 flex basis-full items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 sm:order-none sm:basis-auto" aria-label="Päänavigaatio">
             <button
-              className={`rounded-md px-3 py-2 text-sm font-bold ${activePage === 'schedule' ? 'bg-white text-[#1d4b9a] shadow-sm' : 'text-slate-500'}`}
+              className={`rounded-md px-2 py-2 text-sm font-bold lg:px-3 ${activePage === 'schedule' ? 'bg-white text-[#1d4b9a] shadow-sm' : 'text-slate-500'}`}
+              aria-current={activePage === 'schedule' ? 'page' : undefined}
               onClick={() => navigateToPage('schedule')}
             >
               Vuorot
             </button>
             <button
-              className={`rounded-md px-3 py-2 text-sm font-bold ${activePage === 'preferences' ? 'bg-white text-[#1d4b9a] shadow-sm' : 'text-slate-500'}`}
+              className={`rounded-md px-2 py-2 text-sm font-bold lg:px-3 ${activePage === 'preferences' ? 'bg-white text-[#1d4b9a] shadow-sm' : 'text-slate-500'}`}
+              aria-current={activePage === 'preferences' ? 'page' : undefined}
               onClick={() => navigateToPage('preferences')}
             >
               Työtoiveet
             </button>
             <button
-              className={`rounded-md px-3 py-2 text-sm font-bold ${activePage === 'orders' ? 'bg-white text-[#1d4b9a] shadow-sm' : 'text-slate-500'}`}
+              className={`rounded-md px-2 py-2 text-sm font-bold lg:px-3 ${activePage === 'orders' ? 'bg-white text-[#1d4b9a] shadow-sm' : 'text-slate-500'}`}
+              aria-current={activePage === 'orders' ? 'page' : undefined}
               onClick={() => navigateToPage('orders')}
             >
               Tilaukset
             </button>
             <button
-              className={`rounded-md px-3 py-2 text-sm font-bold ${activePage === 'weekly' ? 'bg-white text-[#1d4b9a] shadow-sm' : 'text-slate-500'}`}
+              className={`rounded-md px-2 py-2 text-sm font-bold lg:px-3 ${activePage === 'weekly' ? 'bg-white text-[#1d4b9a] shadow-sm' : 'text-slate-500'}`}
+              aria-current={activePage === 'weekly' ? 'page' : undefined}
               onClick={() => navigateToPage('weekly')}
             >
               Viikkolista
             </button>
           </nav>
           <div className="flex items-center gap-3">
-            <span className="hidden text-xs font-bold text-slate-500 sm:inline"><i className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-500" /> Demoympäristö</span>
             <button className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600" onClick={resetDemo} aria-label="Nollaa demodata">Nollaa</button>
             <div className="relative">
               <button className="grid h-10 w-10 place-items-center rounded-full border-2 border-white bg-[#dce8f7] text-xs font-black text-[#173e7a] shadow ring-1 ring-slate-200" onClick={() => setProfileOpen(open => !open)} aria-label="Profiili Emilia Koskinen">EK</button>
@@ -653,6 +681,42 @@ function App() {
           <button type="button" className="shrink-0 rounded px-2 py-1 underline" onClick={() => setStorageNotice('')} aria-label="Sulje ilmoitus">Sulje</button>
         </div>
       )}
+      {validationMessage && !editing && (
+        <div className="mx-auto mt-3 max-w-[1280px] px-5 lg:px-8" role="alert">
+          <p className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm font-bold text-red-900">
+            {validationMessage} Tarkista työntekijän saatavuus tai avaa vuoron muokkaus ja korjaa osoitus.
+          </p>
+        </div>
+      )}
+
+      <div className="mx-auto mt-3 max-w-[1280px] px-5 lg:px-8">
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-bold text-amber-900">
+          Demoympäristö, kaikki tiedot ovat keksittyjä. Kirjautumista ei tarvita.
+        </p>
+        {demoGuideOpen && (
+          <section className="mt-3 rounded-xl border border-blue-200 bg-white p-4 shadow-sm" aria-labelledby="demo-guide-heading">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="demo-guide-heading" className="font-black">Kolmen minuutin kokeilupolku</h2>
+                <ol className="mt-2 list-inside list-decimal space-y-1 text-sm leading-6 text-slate-700">
+                  <li>Merkitse päivän vuorossa oleva työntekijä sairaaksi.</li>
+                  <li>Tarkista korvaajaehdotukset ja hyväksy sopiva ehdokas.</li>
+                  <li>Kokeile virheellistä työntekijäosoitusta ja lue näytetty perustelu.</li>
+                  <li>Avaa muutosloki ja peru viimeisin muutos.</li>
+                </ol>
+              </div>
+              <button
+                type="button"
+                className="shrink-0 rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold"
+                onClick={dismissDemoGuide}
+                aria-label="Sulje kokeiluohje"
+              >
+                Sulje ohje
+              </button>
+            </div>
+          </section>
+        )}
+      </div>
 
       {activePage === 'preferences' ? (
         <PreferencePage workers={snapshot.workers} onChange={updatePreferences} />
@@ -687,13 +751,9 @@ function App() {
         />
       ) : (
       <main className="mx-auto max-w-[1280px] px-5 py-7 lg:px-8">
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-bold text-amber-900">
-          Demoympäristö — kaikki tiedot ovat keksittyjä
-        </div>
-
         <div className="mt-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-xs font-black uppercase tracking-widest text-slate-400">Päivän työjako</p>
+            <p className="text-xs font-black uppercase tracking-widest text-slate-600">Päivän työjako</p>
             <h1 className="mt-1 text-3xl font-black tracking-tight">Kotisiivoukset</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -714,13 +774,18 @@ function App() {
           <section>
             <div className="mb-3 flex items-center justify-between">
               <div className="flex rounded-lg border border-slate-200 bg-white p-1">
-                <button className={`rounded-md px-3 py-2 text-sm font-bold ${viewMode === 'location' ? 'bg-[#edf3fc] text-[#1d4b9a]' : 'text-slate-500'}`} onClick={() => setViewMode('location')}>Kohteittain</button>
-                <button className={`rounded-md px-3 py-2 text-sm font-bold ${viewMode === 'worker' ? 'bg-[#edf3fc] text-[#1d4b9a]' : 'text-slate-500'}`} onClick={() => setViewMode('worker')}>Työntekijöittäin</button>
+                <button aria-pressed={viewMode === 'location'} className={`rounded-md px-3 py-2 text-sm font-bold ${viewMode === 'location' ? 'bg-[#edf3fc] text-[#1d4b9a]' : 'text-slate-500'}`} onClick={() => setViewMode('location')}>Kohteittain</button>
+                <button aria-pressed={viewMode === 'worker'} className={`rounded-md px-3 py-2 text-sm font-bold ${viewMode === 'worker' ? 'bg-[#edf3fc] text-[#1d4b9a]' : 'text-slate-500'}`} onClick={() => setViewMode('worker')}>Työntekijöittäin</button>
               </div>
               <button className="text-sm font-bold text-slate-600" onClick={() => setShowLog(value => !value)}>{showLog ? 'Piilota muutosloki' : 'Näytä muutosloki'}</button>
             </div>
 
             <div className="space-y-3">
+              {visibleShifts.length === 0 && (
+                <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-700" role="status">
+                  Tälle päivälle ei ole vuoroja. Valitse toinen päivä tai lisää uusi vuoro.
+                </div>
+              )}
               {visibleShifts.map(shift => {
                 const location = locations.find(item => item.id === shift.locationId)!
                 const worker = snapshot.workers.find(item => item.id === shift.workerId)
@@ -730,14 +795,11 @@ function App() {
                     <time className="text-sm font-black">{timeLabel(shift.start)}–{shift.end}</time>
                     <button className="text-left" onClick={() => openEdit(shift)}>
                       <strong className="block">{location.name}</strong>
-                      <span className="text-sm text-slate-500">{location.address} · {location.requiredSkill}</span>
+                      <span className="text-sm text-slate-600">{location.address} · {location.requiredSkill}</span>
                     </button>
                     <div>
-                      {worker ? (
-                        <><span className="block text-sm font-bold">{worker.name}</span><span className="text-xs text-slate-500">{worker.skills.join(', ')}</span></>
-                      ) : (
-                        <StatusBadge status={shift.status} />
-                      )}
+                      {worker && <><span className="block text-sm font-bold">{worker.name}</span><span className="text-xs text-slate-500">{worker.skills.join(', ')}</span></>}
+                      <StatusBadge status={shift.status} />
                     </div>
                     <button className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold" onClick={() => openEdit(shift)}>Muokkaa</button>
                   </article>
@@ -761,7 +823,7 @@ function App() {
                         <div key={suggestion.worker.id} className="mt-2 rounded-lg bg-slate-50 p-3">
                           <div className="flex items-center justify-between gap-2">
                             <strong className="text-sm">{suggestion.worker.name}</strong>
-                            <button className="rounded-md bg-emerald-600 px-2 py-1 text-xs font-black text-white" onClick={() => acceptReplacement(shift, suggestion.worker)}>Hyväksy</button>
+                            <button className="rounded-md bg-emerald-700 px-2 py-1 text-xs font-black text-white" onClick={() => acceptReplacement(shift, suggestion.worker)}>Hyväksy</button>
                           </div>
                           <p className="mt-1 text-xs leading-5 text-slate-600">{suggestion.reason}</p>
                         </div>
@@ -784,12 +846,12 @@ function App() {
               <div className="rounded-xl border border-slate-200 bg-white p-4">
                 <div className="flex items-center justify-between">
                   <h2 className="font-black">Muutosloki</h2>
-                  <button className="text-xs font-black text-[#1d4b9a] disabled:text-slate-300" onClick={undoLast} disabled={!changeLog.length}>Peru viimeisin muutos</button>
+                  <button className="text-xs font-black text-[#1d4b9a] disabled:text-slate-500" onClick={undoLast} disabled={!changeLog.length}>Peru viimeisin muutos</button>
                 </div>
                 <div className="mt-3 space-y-3">
                   {changeLog.length ? changeLog.map(entry => (
                     <div key={entry.id} className="border-l-2 border-slate-300 pl-3">
-                      <time className="text-xs text-slate-400">{entry.at}</time>
+                      <time className="text-xs text-slate-500">{entry.at}</time>
                       <p className="text-sm font-bold">{entry.message}</p>
                       <p className="text-xs text-slate-500">{entry.reason}</p>
                     </div>
@@ -803,12 +865,12 @@ function App() {
       )}
 
       {sicknessOpen && (
-        <dialog open className="fixed inset-0 z-50 m-auto max-h-[90vh] w-[min(620px,calc(100vw-32px))] overflow-y-auto rounded-2xl border-0 p-0 shadow-2xl">
+        <dialog ref={sicknessDialogRef} className="fixed inset-0 z-50 m-auto max-h-[90vh] w-[min(620px,calc(100vw-32px))] overflow-y-auto rounded-2xl border-0 p-0 shadow-2xl" aria-labelledby="sickness-dialog-heading" onCancel={event => { event.preventDefault(); setSicknessOpen(false) }}>
           <div className="p-6">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-xs font-black uppercase tracking-widest text-red-600">Poikkeustilanne</p>
-                <h2 className="mt-1 text-xl font-black">Merkkaa työntekijä sairaaksi</h2>
+                <p className="text-xs font-black uppercase tracking-widest text-red-800">Poikkeustilanne</p>
+                <h2 id="sickness-dialog-heading" className="mt-1 text-xl font-black">Merkkaa työntekijä sairaaksi</h2>
               </div>
               <button type="button" className="grid h-8 w-8 place-items-center rounded-full bg-slate-100" onClick={() => setSicknessOpen(false)} aria-label="Sulje">×</button>
             </div>
@@ -848,7 +910,7 @@ function App() {
                     </ul>
                   </>
                 ) : (
-                  <p className="mt-1 text-sm text-red-700">Tälle työntekijälle ei ole vuoroja valittuna päivänä.</p>
+                  <p className="mt-1 text-sm text-red-700">Tälle työntekijälle ei ole vuoroja valittuna päivänä. Valitse toinen päivä tai työntekijä.</p>
                 )}
               </div>
             )}
@@ -873,19 +935,19 @@ function App() {
       )}
 
       {editing && (
-        <dialog open className="fixed inset-0 z-50 m-auto max-h-[90vh] w-[min(620px,calc(100vw-32px))] rounded-2xl border-0 p-0 shadow-2xl">
+        <dialog ref={shiftDialogRef} className="fixed inset-0 z-50 m-auto max-h-[90vh] w-[min(620px,calc(100vw-32px))] rounded-2xl border-0 p-0 shadow-2xl" aria-labelledby="shift-dialog-heading" onCancel={event => { event.preventDefault(); setEditing(null) }}>
           <form className="p-6" onSubmit={saveShift}>
             <div className="flex items-start justify-between">
-              <div><p className="text-xs font-black uppercase text-slate-400">{isNew ? 'Uusi vuoro' : 'Muokkaa vuoroa'}</p><h2 className="mt-1 text-xl font-black">Vuoron tiedot</h2></div>
+              <div><p className="text-xs font-black uppercase text-slate-500">{isNew ? 'Uusi vuoro' : 'Muokkaa vuoroa'}</p><h2 id="shift-dialog-heading" className="mt-1 text-xl font-black">Vuoron tiedot</h2></div>
               <button type="button" className="grid h-8 w-8 place-items-center rounded-full bg-slate-100" onClick={() => setEditing(null)} aria-label="Sulje">×</button>
             </div>
-            {validationMessage && <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-bold text-red-700" role="alert">{validationMessage}</div>}
+            {validationMessage && <div id="shift-validation-error" className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-bold text-red-900" role="alert">{validationMessage} Valitse toinen työntekijä tai muuta vuoron aikaa.</div>}
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <label className="grid gap-1 text-sm font-bold">Päivä<input name="date" type="date" defaultValue={editing.date} className="h-11 rounded-lg border border-slate-200 px-3" required /></label>
               <label className="grid gap-1 text-sm font-bold">Kohde<select name="location" defaultValue={editing.locationId} className="h-11 rounded-lg border border-slate-200 px-3">{locations.map(location => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
               <label className="grid gap-1 text-sm font-bold">Alkaa<input name="start" type="time" defaultValue={editing.start} className="h-11 rounded-lg border border-slate-200 px-3" required /></label>
               <label className="grid gap-1 text-sm font-bold">Päättyy<input name="end" type="time" defaultValue={editing.end} className="h-11 rounded-lg border border-slate-200 px-3" required /></label>
-              <label className="grid gap-1 text-sm font-bold sm:col-span-2">Työntekijä<select name="worker" defaultValue={editing.workerId ?? ''} className="h-11 rounded-lg border border-slate-200 px-3"><option value="">Ei tekijää</option>{snapshot.workers.map(worker => <option key={worker.id} value={worker.id}>{worker.name}</option>)}</select></label>
+              <label className="grid gap-1 text-sm font-bold sm:col-span-2">Työntekijä<select name="worker" defaultValue={editing.workerId ?? ''} aria-invalid={Boolean(validationMessage)} aria-describedby={validationMessage ? 'shift-validation-error' : undefined} className="h-11 rounded-lg border border-slate-200 px-3"><option value="">Ei tekijää</option>{snapshot.workers.map(worker => <option key={worker.id} value={worker.id}>{worker.name}</option>)}</select></label>
             </div>
             <div className="mt-6 flex justify-between">
               {!isNew ? <button type="button" className="rounded-lg border border-red-200 px-3 py-2 text-sm font-bold text-red-700" onClick={() => deleteShift(editing)}>Poista vuoro</button> : <span />}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fitsAllowedVisitTime, getContractOccurrences } from '../domain/contracts'
-import { monthGridDays } from '../domain/calendar'
+import { isoWeekNumber, monthGridDays } from '../domain/calendar'
 
 describe('sopimusvuorojen laskenta', () => {
   it('tuottaa viikoittaiset tiistait', () => {
@@ -42,6 +42,15 @@ describe('sopimusvuorojen laskenta', () => {
     expect(dates).toContain('2026-03-31')
   })
 
+  it('laskee kuukauden vaihteen ja helmikuun sopimuspäivät', () => {
+    const dates = getContractOccurrences({
+      startDate: '2026-01-31',
+      recurrence: 'kuukausittain',
+      monthlyDay: 31,
+    }, '2026-03-31')
+    expect(dates).toEqual(['2026-01-31', '2026-02-28', '2026-03-31'])
+  })
+
   it('ohittaa poikkeuspäivän', () => {
     const dates = getContractOccurrences({
       startDate: '2026-12-01',
@@ -62,5 +71,10 @@ describe('kuukausiruudukko', () => {
   it('alkaa maanantaista', () => {
     const days = monthGridDays(2026, 11)
     expect(days[0]).toBe('2026-11-30')
+  })
+
+  it('käyttää ISO-viikkonumeroa vuodenvaihteen molemmin puolin', () => {
+    expect(isoWeekNumber(new Date('2021-01-01T12:00:00'))).toBe(53)
+    expect(isoWeekNumber(new Date('2021-01-04T12:00:00'))).toBe(1)
   })
 })

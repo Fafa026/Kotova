@@ -28,9 +28,9 @@ export function PreferencePage({ workers, onChange }: PreferencePageProps) {
   return (
     <main className="mx-auto max-w-[1280px] px-5 py-7 lg:px-8">
       <div>
-        <p className="text-xs font-black uppercase tracking-widest text-slate-400">Työntekijöiden toiveet</p>
+        <p className="text-xs font-black uppercase tracking-widest text-slate-600">Työntekijöiden toiveet</p>
         <h1 className="mt-1 text-3xl font-black tracking-tight">Työvuorotoiveet</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
           Tällä sivulla voidaan merkitä aamu- ja iltatoiveita sekä pyydettyjä vapaita päiviä.
           Tiedot näkyvät myös vuorosuunnittelussa.
         </p>
