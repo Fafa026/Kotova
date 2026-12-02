@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import type { CleaningOrder, Location, Shift, Worker } from '../domain/types'
 import { isoWeekNumber, monthGridDays } from '../domain/calendar'
 import { today } from '../data/shifts'
-import { useModalDialog } from '../hooks/useModalDialog'
+import { MonthCalendar } from './week/MonthCalendar'
+import { ShiftDetailsPanel } from './week/ShiftDetailsPanel'
 
 interface WeeklyPageProps {
   workers: Worker[]
@@ -85,7 +86,6 @@ export function WeeklyPage({ workers, shifts, locations, orders, onOpenShift, on
       matchesFilters(shift),
     )
   }
-
   function dayShifts(workerId: string, date: string) {
     return workerWeekShifts(workerId).filter(shift => shift.date === date)
   }
@@ -169,55 +169,19 @@ export function WeeklyPage({ workers, shifts, locations, orders, onOpenShift, on
       </div>
 
       {periodMode === 'month' ? (
-        <>
-        {monthShifts.length === 0 && (
-          <p className="mt-5 rounded-lg border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-700" role="status">
-            Kuukaudessa ei ole näytettäviä vuoroja. Kokeile toista kuukautta tai väljennä suodattimia.
-          </p>
-        )}
-        <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
-            {['Ma','Ti','Ke','To','Pe','La','Su'].map(day => (
-              <div key={day} className="border-r border-slate-200 p-2 text-center text-xs font-black">{day}</div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7">
-            {monthDays.map(date => {
-              const inMonth = new Date(`${date}T12:00:00`).getMonth() === monthStart.getMonth()
-              const dayShifts = monthShifts.filter(shift => shift.date === date)
-              const dayHours = dayShifts.reduce((sum, shift) => sum + hours(shift), 0)
-              const hasSick = workerFilter
-                ? workers.find(worker => worker.id === workerFilter)?.sick
-                : false
-              return (
-                <button
-                  key={date}
-                  type="button"
-                  disabled={!dayShifts.length}
-                  className={`min-h-[125px] min-w-0 border-b border-r border-slate-200 p-2 text-left disabled:cursor-default ${inMonth ? 'bg-white' : 'bg-slate-50 text-slate-500'} ${dayHours > 8 ? 'ring-1 ring-inset ring-amber-300' : ''}`}
-                  onClick={() => dayShifts[0] && setSelectedShift(dayShifts[0])}
-                  aria-label={`${date}, ${dayShifts.length} vuoroa${dayShifts.length ? `: ${dayShifts.map(shift => `${shift.start}, ${locations.find(location => location.id === shift.locationId)?.name ?? 'kohde'}, ${shiftStatusLabel(shift)}`).join('; ')}` : ''}`}
-                  aria-current={date === today ? 'date' : undefined}
-                  aria-haspopup={dayShifts.length ? 'dialog' : undefined}
-                >
-                  <div className="flex justify-between text-xs"><strong>{new Date(`${date}T12:00:00`).getDate()}</strong>{dayHours > 8 && <span className="font-black text-amber-900">⚠ Yli 8 h</span>}</div>
-                  {hasSick && <span className="mt-1 block text-xs font-bold text-red-700">Sairaana</span>}
-                  {dayShifts.slice(0, 3).map(shift => {
-                    const location = locations.find(item => item.id === shift.locationId)
-                    const order = orders.find(item => item.linkedShiftId === shift.id)
-                    return (
-                      <span key={shift.id} className={`mt-1 block break-words rounded border px-1 py-1 text-[10px] leading-4 ${shift.status === 'missing' ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-slate-50'}`}>
-                        <strong>{shift.start}</strong> · {location?.name} · {order?.orderType === 'sopimus' ? 'Sopimus' : 'Kertatilaus'} · {shiftStatusLabel(shift)}
-                      </span>
-                    )
-                  })}
-                  {dayShifts.length > 3 && <span className="mt-1 block text-xs font-black text-[#1d4b9a]">+{dayShifts.length - 3} lisää</span>}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-        </>
+        <MonthCalendar
+          monthDays={monthDays}
+          monthStart={monthStart}
+          monthShifts={monthShifts}
+          workerFilter={workerFilter}
+          workers={workers}
+          locations={locations}
+          orders={orders}
+          today={today}
+          hours={hours}
+          shiftStatusLabel={shiftStatusLabel}
+          onSelectShift={setSelectedShift}
+        />
       ) : noShifts || visibleWeekShifts.length === 0 ? (
         <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-700" role="status">
           {noShifts
@@ -290,7 +254,7 @@ export function WeeklyPage({ workers, shifts, locations, orders, onOpenShift, on
       )}
 
       {selectedShift && (
-        <WeeklyShiftPanel
+        <ShiftDetailsPanel
           shift={selectedShift}
           locations={locations}
           orders={orders}
@@ -319,53 +283,4 @@ function WeeklyShiftContent({ shift, locations, orders }: { shift: Shift; locati
       <span className="mt-1 block text-xs font-black">{shiftStatusLabel(shift)}</span>
     </div>
   )
-}
-
-function WeeklyShiftPanel({ shift, locations, orders, workers, worker, onClose, onOpenOrder, onOpenShift }: {
-  shift: Shift
-  locations: Location[]
-  orders: CleaningOrder[]
-  workers: Worker[]
-  worker?: Worker
-  onClose: () => void
-  onOpenOrder: (orderId: string) => void
-  onOpenShift: (shift: Shift) => void
-}) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  useModalDialog(true, dialogRef)
-  const location = locations.find(item => item.id === shift.locationId)
-  const order = orders.find(item => item.linkedShiftId === shift.id)
-  return (
-    <dialog ref={dialogRef} className="fixed inset-y-0 right-0 z-50 m-0 h-full w-[min(420px,100vw)] border-0 p-0 shadow-2xl" aria-labelledby="weekly-shift-heading" onCancel={event => { event.preventDefault(); onClose() }}>
-      <div className="h-full overflow-y-auto p-5">
-        <div className="flex items-start justify-between">
-        <div><p className="text-xs font-black uppercase text-slate-500">Vuoron tiedot</p><h2 id="weekly-shift-heading" className="mt-1 text-xl font-black">{location?.name}</h2></div>
-          <button type="button" className="grid h-8 w-8 place-items-center rounded-full bg-slate-100" onClick={onClose} aria-label="Sulje">×</button>
-        </div>
-        <div className="mt-5 grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-sm">
-          <div><span className="text-xs text-slate-500">Aika</span><strong className="block">{shift.start}–{shift.end}</strong></div>
-          <div><span className="text-xs text-slate-500">Työntekijä</span><strong className="block">{worker?.name ?? 'Ei tekijää'}</strong></div>
-        </div>
-        <dl className="mt-5 space-y-4 text-sm">
-          <div><dt className="text-xs font-black text-slate-500">KOHDE</dt><dd className="mt-1 font-bold">{location?.name}</dd><dd className="text-slate-600">{location?.address}</dd></div>
-          <div><dt className="text-xs font-black text-slate-500">SIIVOUS</dt><dd className="mt-1 font-bold">{location?.requiredSkill}</dd></div>
-          {order ? (
-            <>
-              <div><dt className="text-xs font-black text-slate-500">TILAUS</dt><dd className="mt-1 font-bold">{order.number} · {order.customerName}</dd></div>
-              <div><dt className="text-xs font-black text-slate-500">KUVAUS</dt><dd className="mt-1 leading-6">{order.description}</dd></div>
-              <div><dt className="text-xs font-black text-slate-500">TEHTÄVÄLISTA</dt><dd className="mt-1"><ul className="list-inside list-disc">{order.tasks.map(task => <li key={task}>{task}</li>)}</ul></dd></div>
-              <div><dt className="text-xs font-black text-slate-500">ERITYISOHJEET</dt><dd className="mt-1 rounded-lg border border-amber-200 bg-amber-50 p-3 leading-6">{order.specialInstructions || 'Ei erityisohjeita'}</dd></div>
-              <div><dt className="text-xs font-black text-slate-500">TOIVOTTU TYÖNTEKIJÄ</dt><dd className="mt-1 font-bold">{workersName(order, workers)}</dd><dd className="text-slate-600">{order.preferenceStrength === 'pakollinen' ? 'Pakollinen toive' : 'Vain toive'}</dd></div>
-              <button className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold" onClick={() => onOpenOrder(order.id)}>Avaa tilaus</button>
-            </>
-          ) : <div><dt className="text-xs font-black text-slate-500">TILAUS</dt><dd className="mt-1 text-slate-500">Ei liitettyä tilausta</dd></div>}
-        </dl>
-        <button className="mt-5 w-full rounded-lg bg-[#1d4b9a] px-3 py-2 text-sm font-black text-white" onClick={() => onOpenShift(shift)}>Muokkaa vuoroa</button>
-      </div>
-    </dialog>
-  )
-}
-
-function workersName(order: CleaningOrder, workers: Worker[]) {
-  return workers.find(worker => worker.id === order.preferredWorkerId)?.name ?? 'Ei toivottua työntekijää'
 }
