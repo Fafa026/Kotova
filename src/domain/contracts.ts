@@ -1,3 +1,4 @@
+// Laskee sopimusvuorojen toistuvat päivät ja jättää asiakkaan poikkeuspäivät väliin.
 export interface ContractOccurrenceOptions {
   startDate: string
   endDate?: string

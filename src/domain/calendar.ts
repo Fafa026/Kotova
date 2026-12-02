@@ -1,3 +1,4 @@
+// Muodostaa maanantaista alkavan kalenteriruudukon ja laskee ISO-viikkonumeron.
 export function startOfMondayWeek(date: string): Date {
   const value = new Date(`${date}T12:00:00`)
   const day = value.getDay()

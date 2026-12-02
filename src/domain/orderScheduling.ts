@@ -1,3 +1,4 @@
+// Päivittää tulevat sopimusvuorot vain, kun vuoroitukseen vaikuttavat tiedot muuttuvat.
 import type { CleaningOrder, Location, Shift, Worker } from './types'
 import { generateShiftsForOrder, syncFutureContractShifts } from './shiftGeneration'
 import type { GeneratedResult } from './shiftGeneration'

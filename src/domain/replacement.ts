@@ -1,3 +1,4 @@
+// Rajaa kelvolliset työntekijät ja pisteyttää heidät vuoroon sopivuuden perusteella.
 import type { Location, Shift, Worker } from './types'
 import { dailyHours, validateAssignment } from './validation'
 

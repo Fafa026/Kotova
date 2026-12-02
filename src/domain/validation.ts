@@ -1,3 +1,4 @@
+// Tarkistaa päällekkäisyydet, osaamisen, päivän työajan ja vuorojen lepoajan.
 import type { Location, Shift, Skill, Worker } from './types'
 
 export interface ValidationIssue {

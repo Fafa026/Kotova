@@ -1,3 +1,4 @@
+// Estää tuplavuorot ja säilyttää menneet sopimusvuorot synkronoinnissa.
 import type { CleaningOrder, Location, Shift, Worker } from './types'
 import { getContractOccurrences, fitsAllowedVisitTime } from './contracts'
 import { suggestReplacement } from './replacement'
