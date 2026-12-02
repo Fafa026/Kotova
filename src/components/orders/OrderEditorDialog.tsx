@@ -140,7 +140,7 @@ export function OrderEditorDialog({
           </div>
           <div className="mt-6 flex items-center justify-between">
             {orders.some(order => order.id === editing.id) ? (deleteConfirm ? <div className="flex items-center gap-2"><span className="text-xs font-bold text-red-700">Poistetaanko tilaus?</span><button type="button" className="rounded-lg border border-red-200 px-3 py-2 text-xs font-bold text-red-700" onClick={() => { onDelete(editing.id); onDeleteConfirmChange(false); onClose(); onSelectedIdChange(null) }}>Kyllä, poista</button></div> : <button type="button" className="rounded-lg border border-red-200 px-3 py-2 text-sm font-bold text-red-700" onClick={() => onDeleteConfirmChange(true)}>Poista tilaus</button>) : <span />}
-            <div className="flex gap-2"><button type="button" className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold" onClick={() => { onClose(); onDeleteConfirmChange(false) }}>Peruuta</button><button type="submit" className="rounded-lg bg-[#1d4b9a] px-4 py-2 text-sm font-bold text-white">Tallenna tilaus</button></div>
+            <div className="flex gap-2"><button type="button" className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold" onClick={() => { onClose(); onDeleteConfirmChange(false) }}>Peruuta</button><button type="submit" className="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white">Tallenna tilaus</button></div>
           </div>
         </form>
       </dialog>

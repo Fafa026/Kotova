@@ -126,8 +126,8 @@ export function WeeklyPage({ workers, shifts, locations, orders, onOpenShift, on
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-1">
-            <button aria-pressed={periodMode === 'week'} className={`rounded-md px-3 py-2 text-sm font-bold ${periodMode === 'week' ? 'bg-white text-[#1d4b9a] shadow-sm' : 'text-slate-500'}`} onClick={() => setPeriodMode('week')}>Viikko</button>
-            <button aria-pressed={periodMode === 'month'} className={`rounded-md px-3 py-2 text-sm font-bold ${periodMode === 'month' ? 'bg-white text-[#1d4b9a] shadow-sm' : 'text-slate-500'}`} onClick={() => setPeriodMode('month')}>Kuukausi</button>
+            <button aria-pressed={periodMode === 'week'} className={`rounded-md px-3 py-2 text-sm font-bold ${periodMode === 'week' ? 'bg-brand text-white shadow-sm' : 'text-slate-500'}`} onClick={() => setPeriodMode('week')}>Viikko</button>
+            <button aria-pressed={periodMode === 'month'} className={`rounded-md px-3 py-2 text-sm font-bold ${periodMode === 'month' ? 'bg-brand text-white shadow-sm' : 'text-slate-500'}`} onClick={() => setPeriodMode('month')}>Kuukausi</button>
           </div>
           {periodMode === 'week' ? (
             <>
@@ -144,7 +144,7 @@ export function WeeklyPage({ workers, shifts, locations, orders, onOpenShift, on
               <input className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm" type="month" value={`${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, '0')}`} onChange={event => setMonthDate(`${event.target.value}-01`)} aria-label="Siirry kuukauteen" />
             </>
           )}
-          <button className="h-10 rounded-lg bg-[#1d4b9a] px-3 text-sm font-black text-white" onClick={() => window.print()}>{periodMode === 'week' ? 'Tulosta viikkolista' : 'Tulosta kuukausi'}</button>
+          <button className="h-10 rounded-lg bg-brand px-3 text-sm font-black text-white" onClick={() => window.print()}>{periodMode === 'week' ? 'Tulosta viikkolista' : 'Tulosta kuukausi'}</button>
         </div>
       </div>
 

@@ -40,7 +40,7 @@ export function PreferencePage({ workers, onChange }: PreferencePageProps) {
         {workers.map(worker => (
           <article key={worker.id} className="rounded-xl border border-slate-200 bg-white p-5">
             <div className="flex items-start gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#dce8f7] text-xs font-black text-[#173e7a]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-avatar text-xs font-black text-brand-deep">
                 {worker.initials}
               </span>
               <div>

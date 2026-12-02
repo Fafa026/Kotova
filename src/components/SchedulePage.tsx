@@ -27,6 +27,18 @@ function timeLabel(time: string) {
   return time
 }
 
+function formatSelectedDate(date: string): string {
+  if (!date) return ''
+  const value = new Date(`${date}T12:00:00`)
+  const weekday = value.toLocaleDateString('fi-FI', { weekday: 'long' })
+  const dateLabel = value.toLocaleDateString('fi-FI', {
+    day: 'numeric',
+    month: 'numeric',
+    year: 'numeric',
+  })
+  return `${weekday.charAt(0).toLocaleUpperCase('fi-FI') + weekday.slice(1)} ${dateLabel}`
+}
+
 export function SchedulePage({
   selectedDate,
   onSelectDate,
@@ -47,6 +59,8 @@ export function SchedulePage({
   onMarkUnhandled,
   onUndoLast,
 }: SchedulePageProps) {
+  const selectedDateLabel = formatSelectedDate(selectedDate)
+
   return (
     <main className="mx-auto max-w-[1280px] px-5 py-7 lg:px-8">
       <div className="mt-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -56,6 +70,7 @@ export function SchedulePage({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <input className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm" type="date" value={selectedDate} onChange={event => onSelectDate(event.target.value)} aria-label="Valitse päivä" />
+          <span className="text-sm font-semibold text-slate-700">{selectedDateLabel}</span>
           <button
             type="button"
             className="h-11 rounded-lg border border-red-200 bg-red-50 px-4 text-sm font-extrabold text-red-700"
@@ -64,7 +79,7 @@ export function SchedulePage({
           >
             Poikkeustilanne: sairaus
           </button>
-          <button className="h-11 rounded-lg bg-[#1d4b9a] px-4 text-sm font-extrabold text-white" onClick={onCreateShift}>+ Lisää vuoro</button>
+          <button className="h-11 rounded-lg bg-brand px-4 text-sm font-extrabold text-white" onClick={onCreateShift}>+ Lisää vuoro</button>
         </div>
       </div>
 
@@ -72,8 +87,8 @@ export function SchedulePage({
         <section>
           <div className="mb-3 flex items-center justify-between">
             <div className="flex rounded-lg border border-slate-200 bg-white p-1">
-              <button aria-pressed={viewMode === 'location'} className={`rounded-md px-3 py-2 text-sm font-bold ${viewMode === 'location' ? 'bg-[#edf3fc] text-[#1d4b9a]' : 'text-slate-500'}`} onClick={() => onViewModeChange('location')}>Kohteittain</button>
-              <button aria-pressed={viewMode === 'worker'} className={`rounded-md px-3 py-2 text-sm font-bold ${viewMode === 'worker' ? 'bg-[#edf3fc] text-[#1d4b9a]' : 'text-slate-500'}`} onClick={() => onViewModeChange('worker')}>Työntekijöittäin</button>
+              <button aria-pressed={viewMode === 'location'} className={`rounded-md px-3 py-2 text-sm font-bold ${viewMode === 'location' ? 'bg-brand-soft text-brand' : 'text-slate-500'}`} onClick={() => onViewModeChange('location')}>Kohteittain</button>
+              <button aria-pressed={viewMode === 'worker'} className={`rounded-md px-3 py-2 text-sm font-bold ${viewMode === 'worker' ? 'bg-brand-soft text-brand' : 'text-slate-500'}`} onClick={() => onViewModeChange('worker')}>Työntekijöittäin</button>
             </div>
             <button className="text-sm font-bold text-slate-600" onClick={onToggleLog}>{showLog ? 'Piilota muutosloki' : 'Näytä muutosloki'}</button>
           </div>
@@ -144,7 +159,7 @@ export function SchedulePage({
             <div className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="flex items-center justify-between">
                 <h2 className="font-black">Muutosloki</h2>
-                <button className="text-xs font-black text-[#1d4b9a] disabled:text-slate-500" onClick={onUndoLast} disabled={!changeLog.length}>Peru viimeisin muutos</button>
+                <button className="text-xs font-black text-brand disabled:text-slate-500" onClick={onUndoLast} disabled={!changeLog.length}>Peru viimeisin muutos</button>
               </div>
               <div className="mt-3 space-y-3">
                 {changeLog.length ? changeLog.map(entry => (

@@ -196,7 +196,7 @@ function App() {
     : []
 
   return (
-    <div className="min-h-screen bg-[#f5f8fc] text-[#202a3a]">
+    <div className="min-h-screen bg-canvas text-ink">
       <AppChrome
         activePage={activePage}
         navigateToPage={navigateToPage}
@@ -208,6 +208,7 @@ function App() {
         validationMessage={validationMessage}
         isEditing={Boolean(editing)}
         demoGuideOpen={demoGuideOpen}
+        onShowDemoGuide={() => setDemoGuideOpen(true)}
         onDismissDemoGuide={dismissDemoGuide}
       />
 

@@ -131,7 +131,7 @@ export function ShiftDialogs({
             </div>
             <div className="mt-6 flex justify-between">
               {!isNew ? <button type="button" className="rounded-lg border border-red-200 px-3 py-2 text-sm font-bold text-red-700" onClick={() => onDeleteShift(editing)}>Poista vuoro</button> : <span />}
-              <div className="flex gap-2"><button type="button" className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold" onClick={() => onEditingChange(null)}>Peruuta</button><button type="submit" className="rounded-lg bg-[#1d4b9a] px-4 py-2 text-sm font-bold text-white">Tallenna</button></div>
+              <div className="flex gap-2"><button type="button" className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-bold" onClick={() => onEditingChange(null)}>Peruuta</button><button type="submit" className="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white">Tallenna</button></div>
             </div>
           </form>
         </dialog>

@@ -173,13 +173,13 @@ export function OrdersPage({ orders, workers, onSave, onDelete, onCreateShift, o
     <main className="mx-auto max-w-[1280px] px-5 py-7 lg:px-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="text-xs font-black uppercase tracking-widest text-slate-600">Asiakaspalvelu</p><h1 className="mt-1 text-3xl font-black tracking-tight">Tilaukset</h1></div>
-        <button className="h-11 rounded-lg bg-[#1d4b9a] px-4 text-sm font-extrabold text-white" onClick={openNew}>+ Uusi tilaus</button>
+        <button className="h-11 rounded-lg bg-brand px-4 text-sm font-extrabold text-white" onClick={openNew}>+ Uusi tilaus</button>
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           ['Uudet', orders.filter(order => order.status === 'uusi').length, 'bg-slate-50 text-slate-700'],
-          ['Sopimukset', orders.filter(order => order.orderType === 'sopimus').length, 'bg-[#edf3fc] text-[#1d4b9a]'],
+          ['Sopimukset', orders.filter(order => order.orderType === 'sopimus').length, 'bg-brand-soft text-brand'],
           ['Vuoroitetut', orders.filter(order => order.status === 'vuoroitettu').length, 'bg-emerald-50 text-emerald-700'],
           ['Ongelmat', orders.filter(order => order.status === 'peruttu').length + orders.filter(order => order.preferenceStrength === 'pakollinen' && order.status !== 'vuoroitettu').length, 'bg-red-50 text-red-700'],
         ].map(([label, count, classes]) => (
@@ -197,9 +197,9 @@ export function OrdersPage({ orders, workers, onSave, onDelete, onCreateShift, o
         <select className="h-10 rounded-lg border border-slate-200 px-3 text-sm" value={typeFilter} onChange={event => setTypeFilter(event.target.value)} aria-label="Suodata siivoustyyppi"><option value="">Kaikki siivoustyypit</option>{cleaningTypes.map(type => <option key={type}>{type}</option>)}</select>
       </div>
 
-      <section className="mt-4 flex flex-col gap-3 rounded-xl border border-[#dbe7f7] bg-[#f7f9fd] p-4 sm:flex-row sm:items-end sm:justify-between">
+      <section className="mt-4 flex flex-col gap-3 rounded-xl border border-panel-border bg-panel p-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-black uppercase text-[#1d4b9a]">Automaattiset vuorot</p>
+          <p className="text-xs font-black uppercase text-brand">Automaattiset vuorot</p>
           <h2 className="mt-1 text-base font-black">Luo vuorot vahvistetuista tilauksista</h2>
           <p className="mt-1 text-xs leading-5 text-slate-500">Tarkistaa nykyiset vuorot, osaamisen, 8 tunnin ja 11 tunnin rajat sekä työtoiveet.</p>
         </div>
@@ -209,7 +209,7 @@ export function OrdersPage({ orders, workers, onSave, onDelete, onCreateShift, o
           </label>
           <button
             type="button"
-            className="h-10 rounded-lg bg-[#1d4b9a] px-4 text-sm font-black text-white"
+            className="h-10 rounded-lg bg-brand px-4 text-sm font-black text-white"
             onClick={() => {
               const result = onCreateAutomatic(automaticDate)
               setAutomaticMessage(result.message)
@@ -230,9 +230,9 @@ export function OrdersPage({ orders, workers, onSave, onDelete, onCreateShift, o
           {filtered.length ? filtered.map(order => {
             const worker = workers.find(item => item.id === order.preferredWorkerId)
             return (
-              <button key={order.id} type="button" onClick={() => { setSelectedId(order.id); setCreateMessage('') }} className={`grid w-full gap-2 border-b border-slate-100 px-4 py-4 text-left text-sm hover:bg-slate-50 md:grid-cols-[95px_1.3fr_1fr_72px_110px_105px] md:items-center md:gap-3 ${selected?.id === order.id ? 'bg-[#edf3fc]' : 'bg-white'}`}>
+              <button key={order.id} type="button" onClick={() => { setSelectedId(order.id); setCreateMessage('') }} className={`grid w-full gap-2 border-b border-slate-100 px-4 py-4 text-left text-sm hover:bg-slate-50 md:grid-cols-[95px_1.3fr_1fr_72px_110px_105px] md:items-center md:gap-3 ${selected?.id === order.id ? 'bg-brand-soft' : 'bg-white'}`}>
                 <span className="font-bold">{order.date}<span className="block text-xs text-slate-600">{order.startTime}</span></span>
-                <span><strong className="block">{order.customerName}</strong><span className="block text-xs text-slate-600">{order.locationName}</span><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-black ${order.orderType === 'sopimus' ? 'bg-[#edf3fc] text-[#1d4b9a]' : 'bg-slate-100 text-slate-600'}`}>{order.orderType === 'sopimus' ? '↻ Sopimus' : '• Kertatilaus'}</span></span>
+                <span><strong className="block">{order.customerName}</strong><span className="block text-xs text-slate-600">{order.locationName}</span><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[length:var(--font-size-tiny)] font-black ${order.orderType === 'sopimus' ? 'bg-brand-soft text-brand' : 'bg-slate-100 text-slate-600'}`}>{order.orderType === 'sopimus' ? '↻ Sopimus' : '• Kertatilaus'}</span></span>
                 <span>{order.cleaningType}</span><span>{order.duration} h</span>
                 <span className="text-xs">{worker?.name ?? 'Ei toivottua'}</span>
                 <span className={`w-fit rounded-full px-2 py-1 text-xs font-black ${order.status === 'vuoroitettu' ? 'bg-emerald-100 text-emerald-700' : order.status === 'peruttu' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'}`}>{order.status}</span>

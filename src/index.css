@@ -1,25 +1,191 @@
 @import "tailwindcss";
 
 :root {
-  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  --font-system: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --canvas: #f5f8fc;
+  --ink: #202a3a;
+  --brand: #1d4b9a;
+  --brand-deep: #173e7a;
+  --brand-soft: #edf3fc;
+  --panel: #f7f9fd;
+  --panel-border: #dbe7f7;
+  --avatar: #dce8f7;
+  --white: #fff;
+  --focus-ring: var(--brand);
+  --dialog-backdrop: rgb(15 23 42 / 38%);
+
+  --palette-slate-50: #f8fafc;
+  --palette-slate-100: #f1f5f9;
+  --palette-slate-200: #e2e8f0;
+  --palette-slate-300: #cbd5e1;
+  --palette-slate-500: #64748b;
+  --palette-slate-600: #475569;
+  --palette-slate-700: #334155;
+  --palette-blue-200: #bfdbfe;
+  --palette-red-50: #fef2f2;
+  --palette-red-100: #fee2e2;
+  --palette-red-200: #fecaca;
+  --palette-red-300: #fca5a5;
+  --palette-red-700: #b91c1c;
+  --palette-red-800: #991b1b;
+  --palette-red-900: #7f1d1d;
+  --palette-amber-50: #fffbeb;
+  --palette-amber-100: #fef3c7;
+  --palette-amber-200: #fde68a;
+  --palette-amber-300: #fcd34d;
+  --palette-amber-800: #92400e;
+  --palette-amber-900: #78350f;
+  --palette-amber-950: #451a03;
+  --palette-emerald-50: #ecfdf5;
+  --palette-emerald-100: #d1fae5;
+  --palette-emerald-300: #6ee7b7;
+  --palette-emerald-700: #047857;
+
+  --space-unit: 0.25rem;
+  --corner-xs: 0.125rem;
+  --radius-small: 0.25rem;
+  --radius-medium: 0.375rem;
+  --radius-large: 0.5rem;
+  --corner-xl: 0.75rem;
+  --corner-2xl: 1rem;
+  --corner-3xl: 1.5rem;
+  --radius-pill: 9999px;
+  --shadow-small: 0 1px 2px rgb(15 23 42 / 8%);
+  --shadow-default: 0 1px 3px rgb(15 23 42 / 12%), 0 1px 2px rgb(15 23 42 / 8%);
+  --shadow-medium: 0 4px 8px rgb(15 23 42 / 12%);
+  --shadow-large: 0 12px 24px rgb(15 23 42 / 16%);
+  --elevation-xl: 0 20px 25px -5px rgb(15 23 42 / 15%), 0 8px 10px -6px rgb(15 23 42 / 12%);
+  --elevation-2xl: 0 25px 50px -12px rgb(15 23 42 / 25%);
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+  --font-size-3xl: 1.875rem;
+  --font-size-tiny: 0.625rem;
+  --font-size-print: 0.5rem;
+
+  font-family: var(--font-system);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
-* { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; }
-button, input, select { font: inherit; }
-button { cursor: pointer; }
+@theme inline {
+  --spacing: var(--space-unit);
 
-button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 3px solid #1d4b9a;
-  outline-offset: 2px;
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-soft: var(--brand-soft);
+  --color-canvas: var(--canvas);
+  --color-ink: var(--ink);
+  --color-panel: var(--panel);
+  --color-panel-border: var(--panel-border);
+  --color-avatar: var(--avatar);
+  --color-white: var(--white);
+  --color-slate-50: var(--palette-slate-50);
+  --color-slate-100: var(--palette-slate-100);
+  --color-slate-200: var(--palette-slate-200);
+  --color-slate-300: var(--palette-slate-300);
+  --color-slate-500: var(--palette-slate-500);
+  --color-slate-600: var(--palette-slate-600);
+  --color-slate-700: var(--palette-slate-700);
+  --color-blue-200: var(--palette-blue-200);
+  --color-red-50: var(--palette-red-50);
+  --color-red-100: var(--palette-red-100);
+  --color-red-200: var(--palette-red-200);
+  --color-red-300: var(--palette-red-300);
+  --color-red-700: var(--palette-red-700);
+  --color-red-800: var(--palette-red-800);
+  --color-red-900: var(--palette-red-900);
+  --color-amber-50: var(--palette-amber-50);
+  --color-amber-100: var(--palette-amber-100);
+  --color-amber-200: var(--palette-amber-200);
+  --color-amber-300: var(--palette-amber-300);
+  --color-amber-800: var(--palette-amber-800);
+  --color-amber-900: var(--palette-amber-900);
+  --color-amber-950: var(--palette-amber-950);
+  --color-emerald-50: var(--palette-emerald-50);
+  --color-emerald-100: var(--palette-emerald-100);
+  --color-emerald-300: var(--palette-emerald-300);
+  --color-emerald-700: var(--palette-emerald-700);
+
+  --radius-xs: var(--corner-xs);
+  --radius-sm: var(--radius-small);
+  --radius-md: var(--radius-medium);
+  --radius-lg: var(--radius-large);
+  --radius-xl: var(--corner-xl);
+  --radius-2xl: var(--corner-2xl);
+  --radius-3xl: var(--corner-3xl);
+  --radius-full: var(--radius-pill);
+  --shadow: var(--shadow-default);
+  --shadow-sm: var(--shadow-small);
+  --shadow-md: var(--shadow-medium);
+  --shadow-lg: var(--shadow-large);
+  --shadow-xl: var(--elevation-xl);
+  --shadow-2xl: var(--elevation-2xl);
+  --text-xs: var(--font-size-xs);
+  --text-sm: var(--font-size-sm);
+  --text-base: var(--font-size-base);
+  --text-lg: var(--font-size-lg);
+  --text-xl: var(--font-size-xl);
+  --text-2xl: var(--font-size-2xl);
+  --text-3xl: var(--font-size-3xl);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button,
+input,
+select,
+textarea,
+a {
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, outline-color 140ms ease;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: var(--space-unit);
 }
 
 dialog::backdrop {
-  background: rgba(15, 23, 42, 0.38);
+  background: var(--dialog-backdrop);
   backdrop-filter: blur(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @media print {
@@ -27,9 +193,32 @@ dialog::backdrop {
     size: landscape;
     margin: 8mm;
   }
-  header, .print-hide, button, nav, input, select { display: none !important; }
-  main { max-width: none !important; padding: 0 !important; }
-  .weekly-table { font-size: 8px; table-layout: fixed; }
-  .weekly-table th, .weekly-table td { break-inside: avoid; }
-  body { background: white !important; }
+
+  header,
+  .print-hide,
+  button,
+  nav,
+  input,
+  select {
+    display: none !important;
+  }
+
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .weekly-table {
+    font-size: var(--font-size-print);
+    table-layout: fixed;
+  }
+
+  .weekly-table th,
+  .weekly-table td {
+    break-inside: avoid;
+  }
+
+  body {
+    background: var(--white) !important;
+  }
 }

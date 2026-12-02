@@ -43,7 +43,7 @@ export function ShiftDetailsPanel({ shift, locations, orders, workers, worker, o
             </>
           ) : <div><dt className="text-xs font-black text-slate-500">TILAUS</dt><dd className="mt-1 text-slate-500">Ei liitettyä tilausta</dd></div>}
         </dl>
-        <button className="mt-5 w-full rounded-lg bg-[#1d4b9a] px-3 py-2 text-sm font-black text-white" onClick={() => onOpenShift(shift)}>Muokkaa vuoroa</button>
+        <button className="mt-5 w-full rounded-lg bg-brand px-3 py-2 text-sm font-black text-white" onClick={() => onOpenShift(shift)}>Muokkaa vuoroa</button>
       </div>
     </dialog>
   )

@@ -65,12 +65,12 @@ export function MonthCalendar({
                   const location = locations.find(item => item.id === shift.locationId)
                   const order = orders.find(item => item.linkedShiftId === shift.id)
                   return (
-                    <span key={shift.id} className={`mt-1 block break-words rounded border px-1 py-1 text-[10px] leading-4 ${shift.status === 'missing' ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-slate-50'}`}>
+                    <span key={shift.id} className={`mt-1 block break-words rounded border px-1 py-1 text-[length:var(--font-size-tiny)] leading-4 ${shift.status === 'missing' ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-slate-50'}`}>
                       <strong>{shift.start}</strong> · {location?.name} · {order?.orderType === 'sopimus' ? 'Sopimus' : 'Kertatilaus'} · {shiftStatusLabel(shift)}
                     </span>
                   )
                 })}
-                {dayShifts.length > 3 && <span className="mt-1 block text-xs font-black text-[#1d4b9a]">+{dayShifts.length - 3} lisää</span>}
+                {dayShifts.length > 3 && <span className="mt-1 block text-xs font-black text-brand">+{dayShifts.length - 3} lisää</span>}
               </button>
             )
           })}
