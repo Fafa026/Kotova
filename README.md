@@ -1,78 +1,72 @@
 # Kotova
 
-Siivousvuorojen toiminnanohjauksen demo
+Siivousvuorojen ja tilausten suunnittelun käyttöliittymädemo.
 
-## 1. Kokeile näin
+## Demo ja lähdekoodi
 
-Demolinkki: https://fafa026.github.io/Kotova/
+- Demo: https://fafa026.github.io/Kotova/
+- Lähdekoodi: https://github.com/Fafa026/Kotova
 
-Lähdekoodi: https://github.com/Fafa026/Kotova
+Kirjautumista ei tarvita. Demossa käytetään kuvitteellisia tietoja, eikä se ole yhteydessä tuotantojärjestelmiin.
 
-Kirjautumista tai demotunnuksia ei tarvita. Kaikki tiedot ovat keksittyjä.
+Vuorot-näkymä avautuu kuluvan viikon maanantaihin, koska esimerkkitilanteet ovat kyseisellä viikolla. **Tämä päivä** -painike siirtää valinnan nykyiseen päivään.
 
-Kolmen minuutin kokeilupolku
+## Mitä demo sisältää
 
-1. Avaa Vuorot-näkymä ja valitse sairastumisen käsittely.
-2. Merkitse Liisa sairaaksi ja katso korvaajaehdotukset.
-3. Hyväksy Oona korvaajaksi.
-4. Muokkaa toista vuoroa ja yritä osoittaa siihen Aisha, joka työskentelee samaan aikaan. Sovellus näyttää päällekkäisyysvirheen.
-5. Avaa muutosloki ja peru viimeisin onnistunut muutos.
-6. Paina lopuksi Nollaa demodata, jos haluat palauttaa alkutilanteen.
+- Päivän vuoronäkymän sekä viikko- ja kuukausikalenterin.
+- Vuorojen lisäämisen, muokkaamisen ja poistamisen.
+- Työntekijöiden taitojen ja työvuorotoiveiden näkymät.
+- Sairauspoissaolon kirjaamisen ja korvaajaehdotukset.
+- Tilausten hallinnan ja vahvistettujen tilausten vuoroituksen.
+- Vuorosuunnittelun tarkistuksia, kuten osaamisen, päällekkäisyyksien, työajan ja lepoajan huomioimisen.
+- Muutoshistorian ja viimeisimmän muutoksen perumisen.
 
-## 2. Ratkaistu ongelma
-
-Demo kokoaa siivousvuorot ja tilaukset samaan näkymään, jotta työnjohtaja voi havaita tekijättömät vuorot ja tehdä päiväkohtaisia muutoksia. Poissaolon yhteydessä sovellus ehdottaa sopivia korvaajia ja tarkistaa osaamisen, päällekkäisyydet, työajan sekä lepoajan. Tiedot ovat kuvitteellisia, eikä sovellus yhdisty yrityksen tuotantojärjestelmiin.
-
-## 3. Ominaisuudet
-
-- Päivä-, viikko- ja kuukausinäkymä sekä vuorojen lisäys, muokkaus ja poisto.
-- Sairauspoissaolon kirjaus ja korvaajaehdotukset.
-- Työntekijöiden taitojen ja työvuorotoiveiden huomiointi.
-- Päällekkäisyyden, osaamisen, 8 tunnin työpäivän ja 11 tunnin lepoajan tarkistukset.
-- Tilausten hallinta, yksittäisen tilauksen vuoroitus ja sopimusvuorojen generointi.
-- Muutosloki ja viimeisimmän muutoksen peruminen.
-- Esimerkkidata palautuu selaimen tallennustilan puuttuessa tai rikkoutuessa.
-
-## 4. Käynnistysohje
+## Käynnistä paikallisesti
 
 Tarvitset Node.js-version 22.22.2–22.x, 24.15.0–24.x tai 26 tai uudemman sekä npm:n.
 
 ```sh
 npm install
 npm run dev
+```
+
+Kehityspalvelin tulostaa paikallisen osoitteen, yleensä http://localhost:5173/.
+
+Testit, laaduntarkistus ja tuotantoversion muodostaminen:
+
+```sh
 npm test
+npm run lint
 npm run build
 ```
 
-Kehityspalvelin näyttää paikallisen osoitteen, yleensä http://localhost:5173/.
+Demo julkaistaan GitHub Pagesiin työnkululla `.github/workflows/deploy.yml`.
 
-### Julkaisu
+## Projektin rakenne
 
-Demo julkaistaan GitHub Pagesiin GitHub Actions -työnkululla, joka on tiedostossa .github/workflows/deploy.yml. Työnkulku ajaa npm ci, npm test ja npm run build ennen kuin dist-kansio julkaistaan. Viten base-polku on /Kotova/.
-
-## 5. Tärkeimmät valinnat
-
-- **Ei backendia:** demo toimii ilman palvelintiliä, oikeita henkilötietoja tai yhteyttä tuotantojärjestelmiin. Tallennus on vain kyseisen selaimen `localStorage`-muistissa.
-- **Puhtaat funktiot:** sopimusvuorojen generointi, kalenterin laskenta ja vuoron kelpoisuuden tarkistukset ovat käyttöliittymästä erillään, jotta niitä voidaan testata ilman selainta.
-- **Korvaajien pisteytys:** kelpoisuustarkistukset rajaavat ensin pois sairaat työntekijät, ne jotka eivät ole vapaana vuoron aikana, vailla vaadittua osaamista olevat sekä työaika- tai päällekkäisyysehtoja rikkovat ehdokkaat. Jäljelle jäävät ehdokkaat järjestetään kohteen tuttuuden ja työmäärän tasaisuuden perusteella.
-
-## 6. Projektin rakenne
-
-- `src/components/` — vuorot, tilaukset, työtoiveet ja viikkonäkymä.
-- `src/domain/` — aikataulu-, validointi-, korvaaja- ja sopimuslogiikka.
-- `src/data/` — kuvitteelliset lähtötiedot ja selaintallennus.
+- `src/components/` — käyttöliittymän sivut ja osat; tilausten ja viikkonäkymän osat on ryhmitelty alikansioihin.
+- `src/domain/` — sovelluksen tietotyypit sekä kalenteri-, tilaus-, vuoro- ja korvaajalogiikka.
+- `src/data/` — esimerkkitiedot, päivämäärät ja selaintallennuksen käsittely.
+- `src/state/` — sovelluksen demotila ja siihen kohdistuvat muutostoiminnot.
+- `src/hooks/` — uudelleenkäytettävät React-koukut, kuten näkymän vaihto ja valintaikkunan hallinta.
 - `src/tests/` — Vitest-testit.
-- `public/` — staattiset ikonit.
-- `.github/workflows/` — testaus- ja GitHub Pages -julkaisutyönkulku.
 
-## 7. Testaus
+## Testaus
 
-`npm test` ajaa 46 Vitest-testiä. Ne kattavat vuorojen kelpoisuuden ja korvaajaehdotukset, sopimusvuorojen luonnin ja synkronoinnin, peruuttamisen, poikkeuspäivät, kalenterin viikkonumeroinnin, tallennuksen ja esimerkkidatan. `npm run lint` ja `npm run build` on myös ajettu.
+`npm test` suoritettiin: **46 testiä meni läpi**. Myös `npm run lint` ja `npm run build` suoritettiin.
 
-Selaimessa kokeiltiin sairastumisen ja korvaajan työnkulku, virheellinen vuoro-osoitus ja peruminen sekä tilauslomakkeen virheilmoitus. Näppäimistökäyttöä kokeiltiin lomakkeessa sekä viikko- ja kuukausinäkymässä. Näkymän leveyksiä tarkistettiin selaimessa 1440, 768 ja 375 pikselissä; tarkistusta ei tehty oikeilla laitteilla. Ruudunlukijatestausta ei tehty.
+Sovellus tarkistettiin selaimessa työpöytänäkymässä sekä 768 ja 375 pikselin leveyksillä. Tarkistusta ei tehty oikeilla laitteilla. Ruudunlukijatestausta ei tehty.
 
-## 8. Tunnetut rajoitteet ja keskeneräiset asiat
+## Tunnetut rajaukset
 
-- Ei oikeaa tietokantaa; tiedot säilyvät vain paikallisen selaimen `localStorage`-muistissa.
-- Ei työntekijäilmoituksia, laskutusta tai kalenterisynkronointia.
-- Ei usean päivän sairausjaksojen käsittelyä.
+- Tiedot tallennetaan paikallisesti selaimen `localStorage`-muistiin.
+- Demo ei sisällä tietokantaa, laskutusta, työntekijäilmoituksia eikä ulkoista kalenterisynkronointia.
+
+## ZIP-paketin käyttö
+
+ZIP-paketti ei sisällä `node_modules`- eikä `dist`-kansiota. Asenna riippuvuudet ja käynnistä sovellus komennoilla:
+
+```sh
+npm install
+npm run dev
+```
