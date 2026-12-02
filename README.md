@@ -63,7 +63,6 @@ Demo julkaistaan GitHub Pagesiin GitHub Actions -työnkululla, joka on tiedostos
 - `src/data/` — kuvitteelliset lähtötiedot ja selaintallennus.
 - `src/tests/` — Vitest-testit.
 - `public/` — staattiset ikonit.
-- `vanha-versio/` — aiempi itsenäinen HTML/CSS/JavaScript-demo.
 - `.github/workflows/` — testaus- ja GitHub Pages -julkaisutyönkulku.
 
 ## 7. Testaus
