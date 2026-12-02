@@ -12,6 +12,13 @@ export function StatusBadge({ status }: StatusBadgeProps) {
     unhandled: 'Hoitamaton',
   }[status]
 
+  const icon = {
+    normal: '○',
+    missing: '!',
+    resolved: '✓',
+    unhandled: '⚠',
+  }[status]
+
   const className = {
     normal: 'bg-slate-100 text-slate-700',
     missing: 'bg-red-100 text-red-700',
@@ -19,5 +26,10 @@ export function StatusBadge({ status }: StatusBadgeProps) {
     unhandled: 'bg-amber-100 text-amber-800',
   }[status]
 
-  return <span className={`inline-flex rounded-full px-3 py-1 text-sm font-black ${className}`}>{content}</span>
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${className}`}>
+      <span aria-hidden="true">{icon}</span>
+      {content}
+    </span>
+  )
 }
