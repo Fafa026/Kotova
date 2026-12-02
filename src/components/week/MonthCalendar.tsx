@@ -34,13 +34,14 @@ export function MonthCalendar({
           Kuukaudessa ei ole näytettäviä vuoroja. Kokeile toista kuukautta tai väljennä suodattimia.
         </p>
       )}
-      <div className="mt-5 overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
-          {['Ma','Ti','Ke','To','Pe','La','Su'].map(day => (
-            <div key={day} className="border-r border-slate-200 p-2 text-center text-xs font-black">{day}</div>
-          ))}
-        </div>
-        <div className="grid grid-cols-7">
+      <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+        <div className="min-w-[700px]">
+          <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-100">
+            {['Ma','Ti','Ke','To','Pe','La','Su'].map(day => (
+              <div key={day} className="border-r border-slate-200 p-2 text-center text-xs font-black text-slate-700">{day}</div>
+            ))}
+          </div>
+          <div className="grid auto-rows-fr grid-cols-7">
           {monthDays.map(date => {
             const inMonth = new Date(`${date}T12:00:00`).getMonth() === monthStart.getMonth()
             const dayShifts = monthShifts.filter(shift => shift.date === date)
@@ -59,7 +60,11 @@ export function MonthCalendar({
                 aria-current={date === today ? 'date' : undefined}
                 aria-haspopup={dayShifts.length ? 'dialog' : undefined}
               >
-                <div className="flex justify-between text-xs"><strong>{new Date(`${date}T12:00:00`).getDate()}</strong>{dayHours > 8 && <span className="font-black text-amber-900">⚠ Yli 8 h</span>}</div>
+                <div className="flex items-start justify-between gap-1 text-xs">
+                  <strong>{new Date(`${date}T12:00:00`).getDate()}</strong>
+                  {dayHours > 0 && <span className="whitespace-nowrap text-[length:var(--font-size-tiny)] font-bold text-slate-700">{dayHours.toLocaleString('fi-FI')} h</span>}
+                </div>
+                {dayHours > 8 && <span className="mt-1 block text-[length:var(--font-size-tiny)] font-bold text-amber-900">⚠ Yli 8 h</span>}
                 {hasSick && <span className="mt-1 block text-xs font-bold text-red-700">Sairaana</span>}
                 {dayShifts.slice(0, 3).map(shift => {
                   const location = locations.find(item => item.id === shift.locationId)
@@ -74,6 +79,7 @@ export function MonthCalendar({
               </button>
             )
           })}
+          </div>
         </div>
       </div>
     </>

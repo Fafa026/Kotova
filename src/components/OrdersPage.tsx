@@ -24,6 +24,13 @@ interface OrdersPageProps {
 
 const cleaningTypes: CleaningType[] = ['perussiivous', 'ikkunanpesu', 'lattiahoito', 'rakennussiivous', 'hygieniasiivous']
 const statuses: OrderStatus[] = ['uusi', 'vahvistettu', 'vuoroitettu', 'tehty', 'peruttu']
+const orderStatusIcons: Record<OrderStatus, string> = {
+  uusi: '○',
+  vahvistettu: '✓',
+  vuoroitettu: '✓',
+  tehty: '✓',
+  peruttu: '!',
+}
 
 function toMinutes(time: string) {
   const [h, m] = time.split(':').map(Number)
@@ -169,6 +176,13 @@ export function OrdersPage({ orders, workers, onSave, onDelete, onCreateShift, o
     setCreateMessageRole(result.success ? 'status' : 'alert')
   }
 
+  const summaryItems = [
+    { label: 'Uudet', count: orders.filter(order => order.status === 'uusi').length, icon: '○', classes: 'bg-slate-50 text-slate-700' },
+    { label: 'Sopimukset', count: orders.filter(order => order.orderType === 'sopimus').length, icon: '↻', classes: 'bg-brand-soft text-brand' },
+    { label: 'Vuoroitetut', count: orders.filter(order => order.status === 'vuoroitettu').length, icon: '✓', classes: 'bg-emerald-50 text-emerald-700' },
+    { label: 'Ongelmat', count: orders.filter(order => order.status === 'peruttu').length + orders.filter(order => order.preferenceStrength === 'pakollinen' && order.status !== 'vuoroitettu').length, icon: '!', classes: 'bg-red-50 text-red-700' },
+  ]
+
   return (
     <main className="mx-auto max-w-[1280px] px-5 py-7 lg:px-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -177,27 +191,25 @@ export function OrdersPage({ orders, workers, onSave, onDelete, onCreateShift, o
       </div>
 
       <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          ['Uudet', orders.filter(order => order.status === 'uusi').length, 'bg-slate-50 text-slate-700'],
-          ['Sopimukset', orders.filter(order => order.orderType === 'sopimus').length, 'bg-brand-soft text-brand'],
-          ['Vuoroitetut', orders.filter(order => order.status === 'vuoroitettu').length, 'bg-emerald-50 text-emerald-700'],
-          ['Ongelmat', orders.filter(order => order.status === 'peruttu').length + orders.filter(order => order.preferenceStrength === 'pakollinen' && order.status !== 'vuoroitettu').length, 'bg-red-50 text-red-700'],
-        ].map(([label, count, classes]) => (
-          <article key={String(label)} className={`rounded-xl border border-slate-200 p-4 ${classes}`}>
-            <strong className="block text-2xl">{count}</strong>
-            <span className="text-xs font-black uppercase">{label}</span>
+        {summaryItems.map(({ label, count, icon, classes }) => (
+          <article key={label} className={`flex min-h-24 items-center justify-between rounded-xl border border-slate-200 p-4 ${classes}`}>
+            <div>
+              <strong className="block text-2xl">{count}</strong>
+              <span className="text-xs font-black uppercase">{label}</span>
+            </div>
+            <span className="text-xl font-black" aria-hidden="true">{icon}</span>
           </article>
         ))}
       </div>
 
-      <div className="mt-5 flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-3">
-        <input className="h-10 min-w-[220px] flex-1 rounded-lg border border-slate-200 px-3 text-sm" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Hae asiakkaalla, kohteella tai osoitteella" aria-label="Hae tilauksia" />
-        <input className="h-10 rounded-lg border border-slate-200 px-3 text-sm" type="date" value={dateFilter} onChange={event => setDateFilter(event.target.value)} aria-label="Suodata päivämäärä" />
-        <select className="h-10 rounded-lg border border-slate-200 px-3 text-sm" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} aria-label="Suodata tila"><option value="">Kaikki tilat</option>{statuses.map(status => <option key={status}>{status}</option>)}</select>
-        <select className="h-10 rounded-lg border border-slate-200 px-3 text-sm" value={typeFilter} onChange={event => setTypeFilter(event.target.value)} aria-label="Suodata siivoustyyppi"><option value="">Kaikki siivoustyypit</option>{cleaningTypes.map(type => <option key={type}>{type}</option>)}</select>
+      <div className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 xl:grid-cols-4">
+        <input className="h-11 min-w-0 rounded-lg border border-slate-200 px-3 text-sm" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Hae asiakkaalla, kohteella tai osoitteella" aria-label="Hae tilauksia" />
+        <input className="h-11 min-w-0 rounded-lg border border-slate-200 px-3 text-sm" type="date" value={dateFilter} onChange={event => setDateFilter(event.target.value)} aria-label="Suodata päivämäärä" />
+        <select className="h-11 min-w-0 rounded-lg border border-slate-200 px-3 text-sm" value={statusFilter} onChange={event => setStatusFilter(event.target.value)} aria-label="Suodata tila"><option value="">Kaikki tilat</option>{statuses.map(status => <option key={status}>{status}</option>)}</select>
+        <select className="h-11 min-w-0 rounded-lg border border-slate-200 px-3 text-sm" value={typeFilter} onChange={event => setTypeFilter(event.target.value)} aria-label="Suodata siivoustyyppi"><option value="">Kaikki siivoustyypit</option>{cleaningTypes.map(type => <option key={type}>{type}</option>)}</select>
       </div>
 
-      <section className="mt-4 flex flex-col gap-3 rounded-xl border border-panel-border bg-panel p-4 sm:flex-row sm:items-end sm:justify-between">
+      <section className="mt-4 flex flex-col gap-3 rounded-xl border border-panel-border bg-panel p-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-xs font-black uppercase text-brand">Automaattiset vuorot</p>
           <h2 className="mt-1 text-base font-black">Luo vuorot vahvistetuista tilauksista</h2>
@@ -209,7 +221,7 @@ export function OrdersPage({ orders, workers, onSave, onDelete, onCreateShift, o
           </label>
           <button
             type="button"
-            className="h-10 rounded-lg bg-brand px-4 text-sm font-black text-white"
+            className="h-10 shrink-0 whitespace-nowrap rounded-lg bg-brand px-4 text-sm font-black text-white"
             onClick={() => {
               const result = onCreateAutomatic(automaticDate)
               setAutomaticMessage(result.message)
@@ -230,12 +242,15 @@ export function OrdersPage({ orders, workers, onSave, onDelete, onCreateShift, o
           {filtered.length ? filtered.map(order => {
             const worker = workers.find(item => item.id === order.preferredWorkerId)
             return (
-              <button key={order.id} type="button" onClick={() => { setSelectedId(order.id); setCreateMessage('') }} className={`grid w-full gap-2 border-b border-slate-100 px-4 py-4 text-left text-sm hover:bg-slate-50 md:grid-cols-[95px_1.3fr_1fr_72px_110px_105px] md:items-center md:gap-3 ${selected?.id === order.id ? 'bg-brand-soft' : 'bg-white'}`}>
-                <span className="font-bold">{order.date}<span className="block text-xs text-slate-600">{order.startTime}</span></span>
-                <span><strong className="block">{order.customerName}</strong><span className="block text-xs text-slate-600">{order.locationName}</span><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[length:var(--font-size-tiny)] font-black ${order.orderType === 'sopimus' ? 'bg-brand-soft text-brand' : 'bg-slate-100 text-slate-600'}`}>{order.orderType === 'sopimus' ? '↻ Sopimus' : '• Kertatilaus'}</span></span>
-                <span>{order.cleaningType}</span><span>{order.duration} h</span>
-                <span className="text-xs">{worker?.name ?? 'Ei toivottua'}</span>
-                <span className={`w-fit rounded-full px-2 py-1 text-xs font-black ${order.status === 'vuoroitettu' ? 'bg-emerald-100 text-emerald-700' : order.status === 'peruttu' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'}`}>{order.status}</span>
+              <button key={order.id} type="button" onClick={() => { setSelectedId(order.id); setCreateMessage('') }} className={`grid w-full gap-3 border-b border-l-4 border-slate-100 px-4 py-4 text-left text-sm hover:bg-slate-50 md:grid-cols-[95px_1.3fr_1fr_72px_110px_105px] md:items-center md:gap-3 ${selected?.id === order.id ? 'border-l-brand bg-brand-soft' : order.status === 'peruttu' ? 'border-l-red-300 bg-white' : order.status === 'vuoroitettu' || order.status === 'tehty' ? 'border-l-emerald-300 bg-white' : 'border-l-slate-300 bg-white'}`}>
+                <span className="font-bold text-slate-900">{order.date}<span className="block text-xs font-medium text-slate-600">{order.startTime}</span></span>
+                <span><strong className="block text-base font-bold text-slate-900">{order.customerName}</strong><span className="block text-xs text-slate-600">{order.locationName}</span><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[length:var(--font-size-tiny)] font-black ${order.orderType === 'sopimus' ? 'bg-brand-soft text-brand' : 'bg-slate-100 text-slate-600'}`}>{order.orderType === 'sopimus' ? '↻ Sopimus' : '• Kertatilaus'}</span></span>
+                <span className="text-slate-600">{order.cleaningType}</span><span className="font-semibold text-slate-800">{order.duration} h</span>
+                <span className="text-xs text-slate-700">{worker?.name ?? 'Ei toivottua'}</span>
+                <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${order.status === 'vuoroitettu' || order.status === 'tehty' ? 'bg-emerald-100 text-emerald-700' : order.status === 'peruttu' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'}`}>
+                  <span aria-hidden="true">{orderStatusIcons[order.status]}</span>
+                  {order.status}
+                </span>
               </button>
             )
           }) : (

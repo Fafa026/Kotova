@@ -172,6 +172,24 @@ textarea:focus-visible {
   outline-offset: var(--space-unit);
 }
 
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: var(--palette-red-300);
+  background-color: var(--palette-red-50);
+}
+
+.order-editor-fields > label {
+  min-width: 0;
+}
+
+.order-editor-fields > label > input:not([type="checkbox"]),
+.order-editor-fields > label > select,
+.order-editor-fields > label > textarea {
+  width: 100%;
+  min-width: 0;
+}
+
 dialog::backdrop {
   background: var(--dialog-backdrop);
   backdrop-filter: blur(2px);

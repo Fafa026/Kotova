@@ -4,6 +4,7 @@ import { isoWeekNumber, monthGridDays } from '../domain/calendar'
 import { today } from '../data/shifts'
 import { MonthCalendar } from './week/MonthCalendar'
 import { ShiftDetailsPanel } from './week/ShiftDetailsPanel'
+import { StatusBadge } from './StatusBadge'
 
 interface WeeklyPageProps {
   workers: Worker[]
@@ -190,25 +191,27 @@ export function WeeklyPage({ workers, shifts, locations, orders, onOpenShift, on
         </div>
       ) : (
         <div className="mt-5 overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="weekly-table w-full border-collapse">
+          <table className="weekly-table w-full min-w-[1230px] table-fixed border-collapse">
             <thead>
               <tr>
-                <th className="min-w-[180px] border-b border-r border-slate-200 bg-slate-50 p-3 text-left text-xs font-black">Työntekijä</th>
+                <th scope="col" className="sticky left-0 z-10 w-[180px] border-b border-r border-slate-200 bg-slate-100 p-3 text-left text-xs font-black text-slate-700">Työntekijä</th>
                 {dates.map(date => (
-                  <th key={date} className="min-w-[150px] border-b border-r border-slate-200 bg-slate-50 p-3 text-left text-xs">
+                  <th key={date} scope="col" className="w-[150px] border-b border-r border-slate-200 bg-slate-100 p-3 text-left text-xs text-slate-700">
                     <strong className="block">{new Date(`${date}T12:00:00`).toLocaleDateString('fi-FI', { weekday: 'short' })}</strong>
-                    <span className="text-slate-500">{new Date(`${date}T12:00:00`).toLocaleDateString('fi-FI', { day: 'numeric', month: 'numeric' })}</span>
+                    <span className="text-slate-600">{new Date(`${date}T12:00:00`).toLocaleDateString('fi-FI', { day: 'numeric', month: 'numeric' })}</span>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td className="border-b border-r border-red-200 bg-red-50 p-3 font-black text-red-800">Ei tekijää</td>
+                <th scope="row" className="sticky left-0 z-10 border-b border-r border-red-200 bg-red-50 p-3 text-left font-black text-red-800">
+                  <span aria-hidden="true">!</span> Ei tekijää
+                </th>
                 {dates.map(date => (
-                  <td key={date} className="align-top border-b border-r border-slate-200 p-2">
+                  <td key={date} className="align-top border-b border-r border-slate-200 p-3">
                     {missingByDay(date).map(shift => (
-                      <button key={shift.id} type="button" onClick={() => setSelectedShift(shift)} className="mb-2 block w-full rounded-lg border border-red-300 bg-red-50 p-2 text-left">
+                      <button key={shift.id} type="button" onClick={() => setSelectedShift(shift)} className="mb-2 block w-full rounded-lg border-l-4 border-red-200 border-l-red-300 bg-red-50 p-2 text-left">
                         <WeeklyShiftContent shift={shift} locations={locations} orders={orders} />
                       </button>
                     ))}
@@ -221,13 +224,13 @@ export function WeeklyPage({ workers, shifts, locations, orders, onOpenShift, on
                 const weeklyWarning = weeklyHours > 40
                 return (
                   <tr key={worker.id}>
-                    <td className="border-b border-r border-slate-200 p-3 align-top">
+                    <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white p-3 text-left align-top">
                       <strong className="block text-sm">{worker.name}</strong>
                       <span className={`mt-1 inline-flex rounded-full px-2 py-1 text-xs font-black ${weeklyWarning ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
                         {weeklyWarning ? '⚠ ' : ''}{weeklyHours} h / viikko
                       </span>
                       {worker.sick && <span className="mt-1 block text-xs font-bold text-red-700">Sairaana</span>}
-                    </td>
+                    </th>
                     {dates.map(date => {
                       const day = dayShifts(worker.id, date)
                       const dayHours = day.reduce((sum, shift) => sum + hours(shift), 0)
@@ -280,7 +283,7 @@ function WeeklyShiftContent({ shift, locations, orders }: { shift: Shift; locati
       <span className="mt-1 block text-xs">{location?.requiredSkill}</span>
       {order && <span className="mt-1 block text-xs font-bold">{order.number} · {order.customerName}</span>}
       {order?.specialInstructions && <span className="mt-1 block line-clamp-2 text-xs text-amber-800">{order.specialInstructions}</span>}
-      <span className="mt-1 block text-xs font-black">{shiftStatusLabel(shift)}</span>
+      <span className="mt-1 block"><StatusBadge status={shift.status} /></span>
     </div>
   )
 }
