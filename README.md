@@ -1,72 +1,39 @@
 # Kotova
 
-Siivousvuorojen ja tilausten suunnittelun käyttöliittymädemo.
+Kotova on selainpohjainen B2B-siivousyrityksen työvuorosuunnittelusovellus. Sovellus käyttää paikallista 100 työntekijän ja 2 000 kohteen determinististä pohjadataa.
 
-## Demo ja lähdekoodi
+## Ominaisuudet
 
-- Demo: https://fafa026.github.io/Kotova/
-- Lähdekoodi: https://github.com/Fafa026/Kotova
+- Viiden näkymän työpöytäkäyttöliittymä
+- Alueittain rajattu avoimien vuorojen näkymä
+- Työntekijä × päivä -taulukko
+- Sisäänrakennettu sijaisvalinta ja raahaa-pudota-valinta
+- Poissaolon kirjaaminen ja vuorojen vapauttaminen avoimiksi
+- Perus- ja Ruuhkamalli sekä omien mallien paikallistallennus
+- Reaaliaikainen pisteytyksen ja karsinnan esikatselu
+- Sivutetut työntekijä-, kohde- ja aluetaulukot
+- Globaali monikenttähaku
 
-Kirjautumista ei tarvita. Demossa käytetään kuvitteellisia tietoja, eikä se ole yhteydessä tuotantojärjestelmiin.
+Kaikki tiedot säilyvät selaimessa. Sovellus ei tarvitse kirjautumista tai taustapalvelinta.
 
-Vuorot-näkymä avautuu kuluvan viikon maanantaihin, koska esimerkkitilanteet ovat kyseisellä viikolla. **Tämä päivä** -painike siirtää valinnan nykyiseen päivään.
+## Käynnistäminen
 
-## Mitä demo sisältää
-
-- Päivän vuoronäkymän sekä viikko- ja kuukausikalenterin.
-- Vuorojen lisäämisen, muokkaamisen ja poistamisen.
-- Työntekijöiden taitojen ja työvuorotoiveiden näkymät.
-- Sairauspoissaolon kirjaamisen ja korvaajaehdotukset.
-- Tilausten hallinnan ja vahvistettujen tilausten vuoroituksen.
-- Vuorosuunnittelun tarkistuksia, kuten osaamisen, päällekkäisyyksien, työajan ja lepoajan huomioimisen.
-- Muutoshistorian ja viimeisimmän muutoksen perumisen.
-
-## Käynnistä paikallisesti
-
-Tarvitset Node.js-version 22.22.2–22.x, 24.15.0–24.x tai 26 tai uudemman sekä npm:n.
+Vaatii Node.js 22.22.2–22.x, 24.15.0–24.x tai 26+.
 
 ```sh
 npm install
 npm run dev
 ```
 
-Kehityspalvelin tulostaa paikallisen osoitteen, yleensä http://localhost:5173/.
+Avaa Vite kehityspalvelimen ilmoittama osoite, yleensä `http://localhost:5173/`.
 
-Testit, laaduntarkistus ja tuotantoversion muodostaminen:
+## Testit ja tuotantoversio
 
 ```sh
 npm test
 npm run lint
 npm run build
+npm run preview
 ```
 
-Demo julkaistaan GitHub Pagesiin työnkululla `.github/workflows/deploy.yml`.
-
-## Projektin rakenne
-
-- `src/components/` — käyttöliittymän sivut ja osat; tilausten ja viikkonäkymän osat on ryhmitelty alikansioihin.
-- `src/domain/` — sovelluksen tietotyypit sekä kalenteri-, tilaus-, vuoro- ja korvaajalogiikka.
-- `src/data/` — esimerkkitiedot, päivämäärät ja selaintallennuksen käsittely.
-- `src/state/` — sovelluksen demotila ja siihen kohdistuvat muutostoiminnot.
-- `src/hooks/` — uudelleenkäytettävät React-koukut, kuten näkymän vaihto ja valintaikkunan hallinta.
-- `src/tests/` — Vitest-testit.
-
-## Testaus
-
-`npm test` suoritettiin: **46 testiä meni läpi**. Myös `npm run lint` ja `npm run build` suoritettiin.
-
-Sovellus tarkistettiin selaimessa työpöytänäkymässä sekä 768 ja 375 pikselin leveyksillä. Tarkistusta ei tehty oikeilla laitteilla. Ruudunlukijatestausta ei tehty.
-
-## Tunnetut rajaukset
-
-- Tiedot tallennetaan paikallisesti selaimen `localStorage`-muistiin.
-- Demo ei sisällä tietokantaa, laskutusta, työntekijäilmoituksia eikä ulkoista kalenterisynkronointia.
-
-## ZIP-paketin käyttö
-
-ZIP-paketti ei sisällä `node_modules`- eikä `dist`-kansiota. Asenna riippuvuudet ja käynnistä sovellus komennoilla:
-
-```sh
-npm install
-npm run dev
-```
+Pohjadata generoidaan deterministisesti ilman oikeita henkilötietoja. Asetusmallien muutokset tallentuvat selaimen `localStorage`-muistiin.

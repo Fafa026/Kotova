@@ -7,6 +7,24 @@ export interface Worker {
   skills: Skill[]
   sick: boolean
   preferences?: WorkerPreferences
+  role?: 'vakiosiivooja' | 'kiertava_sijainen'
+  postalCode?: string
+  homeArea?: string
+  nearbyAreas?: string[]
+  languages?: ('fi' | 'sv' | 'en')[]
+  workDays?: number[]
+  workWindow?: { start: string; end: string }
+  weeklyTarget?: number
+  allergies?: string[]
+  absences?: Absence[]
+}
+
+export interface Absence {
+  id: string
+  workerId: string
+  startDate: string
+  endDate: string
+  reason: 'sairaus' | 'loma' | 'muu'
 }
 
 export interface WorkerPreferences {
@@ -65,6 +83,18 @@ export interface Location {
   familiarWorkerIds: string[]
   area: number
   pets: string
+  postalCode?: string
+  municipality?: string
+  regionName?: string
+  customerName?: string
+  regularWorkerId?: string
+  backupWorkerId?: string
+  duration?: number
+  contractType?: 'viikoittain' | 'joka_toinen_viikko' | 'kuukausittain' | 'kertatyö'
+  language?: 'fi' | 'sv' | 'en'
+  petInfo?: string
+  accessInfo?: string
+  instructions?: string
 }
 
 export interface Shift {
@@ -92,4 +122,27 @@ export interface ChangeLogEntry {
 export interface DemoSnapshot {
   workers: Worker[]
   shifts: Shift[]
+}
+
+export interface AreaDefinition {
+  postalCode: string
+  area: string
+  municipality: string
+}
+
+export interface ReplacementModel {
+  id: string
+  name: string
+  description: string
+  maxTravelMinutes: number
+  allowOvertime: boolean
+  overtimeExtraHours: number
+  weights: {
+    travel: number
+    substituteRole: number
+    familiarity: number
+    language: number
+    loadBalance: number
+  }
+  isDefault?: boolean
 }
