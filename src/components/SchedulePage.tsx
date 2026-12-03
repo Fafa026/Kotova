@@ -1,198 +1,217 @@
-import type { ChangeLogEntry, Location, Shift, Worker } from '../domain/types'
-import { suggestReplacement } from '../domain/replacement'
-import { formatLocalDate } from '../data/demoDates'
-import { StatusBadge } from './StatusBadge'
+import { ScoreBreakdown } from './ScoreBreakdown'
+import type { DemoSearchResults } from '../domain/demoSearch'
+import type { ReplacementScoreBreakdown } from '../domain/replacementScoring'
+import type { Location, Shift, Worker } from '../domain/types'
+
+interface ScheduleCandidateRow {
+  worker: Worker
+  issues: readonly string[]
+  score: ReplacementScoreBreakdown | null
+}
 
 interface SchedulePageProps {
-  selectedDate: string
-  onSelectDate: (date: string) => void
-  onOpenSicknessDialog: () => void
-  onCreateShift: () => void
-  viewMode: 'location' | 'worker'
-  onViewModeChange: (mode: 'location' | 'worker') => void
-  showLog: boolean
-  onToggleLog: () => void
-  visibleShifts: Shift[]
-  missingShifts: Shift[]
+  areaNames: string[]
+  selectedArea: string
+  onAreaChange: (area: string) => void
+  filteredBySearch: DemoSearchResults | null
+  weekShifts: Shift[]
   shifts: Shift[]
-  workers: Worker[]
-  locations: Location[]
-  changeLog: ChangeLogEntry[]
-  onEditShift: (shift: Shift) => void
-  onAcceptReplacement: (shift: Shift, worker: Worker) => void
-  onMarkUnhandled: (shift: Shift) => void
-  onUndoLast: () => void
+  activeDate: string
+  currentLocations: Location[]
+  visibleOpenShifts: Shift[]
+  selectedShift: Shift | null
+  onSelectShift: (shift: Shift | null) => void
+  onOpenLocation: (location: Location, shift: Shift) => void
+  onAssignShift: (worker: Worker, shift: Shift) => void
+  candidateIssues: (worker: Worker, shift: Shift) => string[]
+  rankedCandidates: ScheduleCandidateRow[]
+  dragError: string
 }
 
-function timeLabel(time: string) {
-  return time
-}
-
-function formatSelectedDate(date: string): string {
-  if (!date) return ''
+function addDays(date: string, days: number) {
   const value = new Date(`${date}T12:00:00`)
-  const weekday = value.toLocaleDateString('fi-FI', { weekday: 'long' })
-  const dateLabel = value.toLocaleDateString('fi-FI', {
-    day: 'numeric',
-    month: 'numeric',
-    year: 'numeric',
-  })
-  return `${weekday.charAt(0).toLocaleUpperCase('fi-FI') + weekday.slice(1)} ${dateLabel}`
+  value.setDate(value.getDate() + days)
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
 }
 
 export function SchedulePage({
-  selectedDate,
-  onSelectDate,
-  onOpenSicknessDialog,
-  onCreateShift,
-  viewMode,
-  onViewModeChange,
-  showLog,
-  onToggleLog,
-  visibleShifts,
-  missingShifts,
+  areaNames,
+  selectedArea,
+  onAreaChange,
+  filteredBySearch,
+  weekShifts,
   shifts,
-  workers,
-  locations,
-  changeLog,
-  onEditShift,
-  onAcceptReplacement,
-  onMarkUnhandled,
-  onUndoLast,
+  activeDate,
+  currentLocations,
+  visibleOpenShifts,
+  selectedShift,
+  onSelectShift,
+  onOpenLocation,
+  onAssignShift,
+  candidateIssues,
+  rankedCandidates,
+  dragError,
 }: SchedulePageProps) {
-  const selectedDateLabel = formatSelectedDate(selectedDate)
+  const openCount = weekShifts.filter(shift => shift.status === 'missing' || shift.status === 'unhandled').length
 
   return (
-    <main className="mx-auto max-w-[1280px] px-5 py-7 lg:px-8">
-      <div className="mt-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-xs font-black uppercase tracking-widest text-slate-600">Päivän työjako</p>
-          <h1 className="mt-1 text-3xl font-black tracking-tight">Kotisiivoukset</h1>
+    <main className="ml-[216px] mt-[72px] min-h-[calc(100vh-72px)] bg-slate-50">
+      <div className="border-b border-slate-200 bg-white px-6 py-4">
+        <div className="flex items-end justify-between">
+          <div>
+            <p className="text-xs font-black uppercase tracking-widest text-slate-500">Työvuorosuunnittelu</p>
+            <h1 className="mt-1 text-2xl font-black text-slate-900">Avoimet siivouskäynnit</h1>
+          </div>
+          <span className="rounded-full bg-red-50 px-3 py-1.5 text-xs font-black text-red-700">{openCount} avointa siivouskäyntiä</span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <input className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm" type="date" value={selectedDate} onChange={event => onSelectDate(event.target.value)} aria-label="Valitse päivä" />
-          <span className="text-sm font-semibold text-slate-700">{selectedDateLabel}</span>
-          <button type="button" className="h-11 rounded-md border border-slate-300 bg-white px-3 text-sm font-bold text-brand hover:bg-brand-soft" onClick={() => onSelectDate(formatLocalDate(new Date()))}>
-            Tämä päivä
-          </button>
-          <button
-            type="button"
-            className="h-11 rounded-lg border border-red-200 bg-red-50 px-4 text-sm font-extrabold text-red-700"
-            onClick={onOpenSicknessDialog}
-            aria-haspopup="dialog"
-          >
-            Poikkeustilanne: sairaus
-          </button>
-          <button className="h-11 rounded-lg bg-brand px-4 text-sm font-extrabold text-white" onClick={onCreateShift}>+ Lisää vuoro</button>
+        <div className="mt-4 flex gap-2 overflow-x-auto">
+          {areaNames.map(area => (
+            <button
+              key={area}
+              type="button"
+              onClick={() => onAreaChange(area)}
+              className={`rounded-lg px-4 py-2 text-sm font-bold ${selectedArea === area ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-600'}`}
+            >
+              {area}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="mt-6 grid gap-5 md:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_340px]">
-        <section>
+      {filteredBySearch && (
+        <div className="border-b border-blue-200 bg-blue-50 px-6 py-3 text-sm">
+          <strong>{filteredBySearch.workers.length + filteredBySearch.locations.length} hakutulosta:</strong>{' '}
+          {filteredBySearch.workers.slice(0, 3).map(worker => worker.name).join(', ')}
+          {filteredBySearch.locations.slice(0, 3).map(location => ` ${location.address}`).join(',')}
+        </div>
+      )}
+
+      {selectedShift && (
+        <div className="border-b border-emerald-200 bg-emerald-50 px-6 py-3 text-sm text-emerald-900">
+          Kelvolliset sijaiset ovat pistejärjestyksessä. Valitse vihreästä kalenterisolusta <strong>Valitse</strong>, niin vuoro siirtyy työntekijälle kyseiselle päivälle.
+        </div>
+      )}
+
+      <div className="grid h-[calc(100vh-220px)] grid-cols-[280px_minmax(700px,1fr)] gap-0">
+        <aside className="overflow-y-auto border-r border-slate-200 bg-white p-4">
           <div className="mb-3 flex items-center justify-between">
-            <div className="flex rounded-lg border border-slate-200 bg-white p-1">
-              <button aria-pressed={viewMode === 'location'} className={`rounded-md px-3 py-2 text-sm font-bold ${viewMode === 'location' ? 'bg-brand-soft text-brand' : 'text-slate-500'}`} onClick={() => onViewModeChange('location')}>Kohteittain</button>
-              <button aria-pressed={viewMode === 'worker'} className={`rounded-md px-3 py-2 text-sm font-bold ${viewMode === 'worker' ? 'bg-brand-soft text-brand' : 'text-slate-500'}`} onClick={() => onViewModeChange('worker')}>Työntekijöittäin</button>
-            </div>
-            <button className="text-sm font-bold text-slate-600" onClick={onToggleLog}>{showLog ? 'Piilota muutosloki' : 'Näytä muutosloki'}</button>
+            <h2 className="font-black">Asiakkaiden avoimet käynnit</h2>
+            <span className="text-xs text-slate-500">{visibleOpenShifts.length} kpl</span>
           </div>
-
-          <div className="space-y-3">
-            {visibleShifts.length === 0 && (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-700" role="status">
-                Tälle päivälle ei ole vuoroja. Valitse toinen päivä tai lisää uusi vuoro.
-              </div>
-            )}
-            {visibleShifts.map(shift => {
-              const location = locations.find(item => item.id === shift.locationId)!
-              const worker = workers.find(item => item.id === shift.workerId)
-              const statusStyle = !worker || shift.status === 'missing'
-                ? 'border-red-200 border-l-red-300 bg-red-50'
-                : shift.status === 'resolved'
-                  ? 'border-emerald-200 border-l-emerald-300 bg-emerald-50'
-                  : shift.status === 'unhandled'
-                    ? 'border-amber-200 border-l-amber-300 bg-amber-50'
-                    : 'border-slate-200 border-l-slate-300 bg-white'
-              return (
-                <article key={shift.id} className={`grid gap-3 rounded-xl border border-l-4 p-4 md:grid-cols-2 md:items-center lg:grid-cols-[88px_minmax(0,1fr)_180px_auto] ${statusStyle}`}>
-                  <time className="text-base font-black text-slate-900 tabular-nums">{timeLabel(shift.start)}–{shift.end}</time>
-                  <button className="text-left" onClick={() => onEditShift(shift)}>
-                    <strong className="block text-base font-bold text-slate-900">{location.name}</strong>
-                    <span className="block text-sm text-slate-600">{location.address}</span>
-                    <span className="mt-0.5 block text-xs text-slate-500">{location.requiredSkill}</span>
+          {visibleOpenShifts.map(shift => {
+            const location = currentLocations.find(item => item.id === shift.locationId)
+            if (!location) return null
+            return (
+              <article
+                key={shift.id}
+                draggable
+                onDragStart={event => event.dataTransfer.setData('text/shift-id', shift.id)}
+                className={`mb-2 w-full rounded-lg border p-3 text-left ${selectedShift?.id === shift.id ? 'border-blue-500 bg-blue-50' : 'border-slate-200 bg-white'}`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpenLocation(location, shift)}
+                    aria-label={`Avaa asiakkaan tiedot: ${location.customerName ?? location.name}`}
+                    className="text-left text-sm font-black text-slate-900 underline decoration-slate-300 underline-offset-2 hover:text-blue-700"
+                  >
+                    {location.customerName ?? location.name}
                   </button>
-                  <div className="flex flex-col gap-1 md:items-end md:text-right">
-                    {worker && <><span className="block text-sm font-bold text-slate-800">{worker.name}</span><span className="text-xs text-slate-600">{worker.skills.join(', ')}</span></>}
-                    <StatusBadge status={shift.status} />
-                  </div>
-                  <button className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold" onClick={() => onEditShift(shift)}>Muokkaa</button>
-                </article>
-              )
-            })}
-          </div>
-        </section>
-
-        <aside className="space-y-4 md:sticky md:top-24 md:self-start">
-          {missingShifts.length > 0 && (
-            <div className="rounded-xl border border-red-200 bg-white p-4">
-              <h2 className="text-lg font-black">Korvaajaehdotukset</h2>
-              <p className="mt-1 text-sm text-slate-500">{missingShifts.length} vuoroa ilman tekijää</p>
-              {missingShifts.map(shift => {
-                const location = locations.find(item => item.id === shift.locationId)!
-                const suggestions = suggestReplacement(shift, workers, locations, shifts)
-                return (
-                  <div key={shift.id} className="mt-4 border-t border-slate-100 pt-4">
-                    <strong className="block text-sm">{location.name}</strong>
-                    {suggestions.length ? suggestions.slice(0, 3).map(suggestion => (
-                      <div key={suggestion.worker.id} className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <strong className="text-sm text-slate-900">{suggestion.worker.name}</strong>
-                          <button className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800" onClick={() => onAcceptReplacement(shift, suggestion.worker)}>
-                            <span aria-hidden="true">✓</span>
-                            Hyväksy
-                          </button>
-                        </div>
-                        <p className="mt-2 text-xs leading-5 text-slate-700">{suggestion.reason}</p>
-                      </div>
-                    )) : (
-                      <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
-                        <p className="text-sm font-bold text-amber-900">Sopivaa tekijää ei löytynyt.</p>
-                        <div className="mt-2 grid gap-2">
-                          <button className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-2.5 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50" onClick={() => onEditShift(shift)}>
-                            <span aria-hidden="true">↗</span>
-                            Siirrä vuoro
-                          </button>
-                          <button className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-2.5 py-2 text-left text-xs font-bold text-slate-700 hover:bg-slate-50" onClick={() => onMarkUnhandled(shift)}>
-                            <span aria-hidden="true">⚠</span>
-                            Merkitse hoitamattomaksi
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          )}
-
-          {showLog && (
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <div className="flex items-center justify-between">
-                <h2 className="font-black">Muutosloki</h2>
-                <button className="text-xs font-black text-brand disabled:text-slate-500" onClick={onUndoLast} disabled={!changeLog.length}>Peru viimeisin muutos</button>
-              </div>
-              <div className="mt-3 space-y-3">
-                {changeLog.length ? changeLog.map(entry => (
-                  <div key={entry.id} className="border-l-2 border-slate-300 pl-3">
-                    <time className="text-xs text-slate-500">{entry.at}</time>
-                    <p className="text-sm font-bold">{entry.message}</p>
-                    <p className="text-xs text-slate-500">{entry.reason}</p>
-                  </div>
-                )) : <p className="text-sm text-slate-500">Ei vielä muutoksia.</p>}
-              </div>
-            </div>
+                  <span className="text-xs font-bold text-red-600">Avoin</span>
+                </div>
+                <div className="mt-1 text-xs text-slate-600">{shift.start}–{shift.end} · {location.address}</div>
+                <button
+                  type="button"
+                  onClick={() => onSelectShift(shift)}
+                  className="mt-3 rounded-md bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200"
+                >
+                  Etsi sijainen
+                </button>
+              </article>
+            )
+          })}
+          {visibleOpenShifts.length === 0 && (
+            <p className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-500">
+              Tällä alueella ei ole avoimia vuoroja valitulla viikolla.
+            </p>
           )}
         </aside>
+
+        <section className="overflow-auto bg-white">
+          {dragError && <div className="sticky top-0 z-10 border-b border-red-200 bg-red-50 px-4 py-2 text-sm font-bold text-red-800">{dragError}</div>}
+          <table className="w-full min-w-[760px] border-collapse text-sm">
+            <thead className="sticky top-0 z-[5] bg-slate-100">
+              <tr>
+                <th className="w-[180px] border-b border-r border-slate-200 px-3 py-3 text-left">Työntekijä</th>
+                {['Ma', 'Ti', 'Ke', 'To', 'Pe', 'La', 'Su'].map((day, index) => (
+                  <th key={day} className="border-b border-r border-slate-200 px-2 py-3 text-center">
+                    {day}<div className="text-xs font-normal text-slate-500">{addDays(activeDate, index).slice(8)}</div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rankedCandidates.map(({ worker, issues: selectedShiftIssues, score }) => (
+                <tr key={worker.id}>
+                  <td className="h-[68px] border-b border-r border-slate-200 px-3">
+                    <div className="font-bold">{worker.name}</div>
+                    <div className="mt-1 text-xs text-slate-500">{worker.role === 'kiertava_sijainen' ? 'Kiertävä sijainen' : 'Vakiosiivooja'} · {weekShifts.filter(shift => shift.workerId === worker.id).length} vuoroa / {worker.weeklyTarget ?? 30} h viikossa</div>
+                    {selectedShift && selectedShiftIssues.length === 0 && score && (
+                      <div className="mt-2 rounded-md bg-emerald-50 p-2 text-emerald-900">
+                        <ScoreBreakdown score={score} />
+                      </div>
+                    )}
+                  </td>
+                  {Array.from({ length: 7 }, (_, index) => {
+                    const date = addDays(activeDate, index)
+                    const dayShifts = weekShifts.filter(shift => shift.date === date && shift.workerId === worker.id)
+                    const candidateShift = selectedShift ? { ...selectedShift, date } : null
+                    const issues = candidateShift ? candidateIssues(worker, candidateShift) : []
+                    const allowed = selectedShift && issues.length === 0
+                    return (
+                      <td
+                        key={date}
+                        onDragOver={event => event.preventDefault()}
+                        onDrop={event => {
+                          event.preventDefault()
+                          const shiftId = event.dataTransfer.getData('text/shift-id')
+                          const shift = shifts.find(item => item.id === shiftId) ?? selectedShift
+                          if (shift) onAssignShift(worker, { ...shift, date })
+                        }}
+                        className={`h-[68px] border-b border-r border-slate-200 p-1 align-top ${selectedShift ? allowed ? 'bg-emerald-50 ring-1 ring-inset ring-emerald-200' : 'bg-red-50/40' : ''}`}
+                      >
+                        {dayShifts.map(shift => {
+                          const location = currentLocations.find(item => item.id === shift.locationId)
+                          return (
+                            <div key={shift.id} className="mb-1 rounded bg-blue-100 px-2 py-1 text-[11px] font-bold text-blue-900">
+                              {shift.start} {location?.customerName?.split(' ')[0] ?? location?.name}
+                            </div>
+                          )
+                        })}
+                        {selectedShift && allowed && (
+                          <button type="button" onClick={() => candidateShift && onAssignShift(worker, candidateShift)} className="mt-1 w-full rounded border border-emerald-300 bg-white py-1 text-[11px] font-black text-emerald-700">
+                            Valitse
+                          </button>
+                        )}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {selectedShift && (
+            <div className="sticky bottom-0 border-t border-slate-200 bg-white px-4 py-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <strong>{currentLocations.find(location => location.id === selectedShift.locationId)?.customerName}</strong>
+                  <span className="ml-2 text-sm text-slate-500">{selectedShift.start}–{selectedShift.end}</span>
+                </div>
+                <button type="button" onClick={() => onSelectShift(null)} className="text-xs font-bold text-slate-500">Sulje valinta</button>
+              </div>
+            </div>
+          )}
+        </section>
       </div>
     </main>
   )

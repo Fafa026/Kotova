@@ -1,293 +1,304 @@
-import { useMemo, useRef, useState } from 'react'
-import { locations } from './data/seed'
-import { generateExampleData } from './data/exampleData'
-import { DEMO_STORAGE_KEYS, clearDemoStorage, saveDemo } from './data/storage'
-import type { ChangeLogEntry, DemoSnapshot, Shift, Worker } from './domain/types'
-import { SchedulePage } from './components/SchedulePage'
-import { ShiftDialogs } from './components/ShiftDialogs'
-import { PreferencePage } from './components/PreferencePage'
-import type { CleaningOrder } from './domain/types'
-import { OrdersPage } from './components/OrdersPage'
-import { WeeklyPage } from './components/WeeklyPage'
-import { undoLastChange } from './state/demoState'
-import { createScheduleActions } from './hooks/scheduleActions'
-import { createOrderActions } from './hooks/orderActions'
-import { createOrderShiftActions } from './hooks/orderShiftActions'
-import { useModalDialog } from './hooks/useModalDialog'
-import { copySnapshot, initialDemoState, ORDERS_KEY, shouldShowDemoGuide, STORAGE_KEY } from './state/demoInitialization'
+import { useEffect, useMemo, useState } from 'react'
+import { AbsenceDialog } from './components/AbsenceDialog'
 import { AppChrome } from './components/AppChrome'
+import { CustomersPage } from './components/CustomersPage'
+import { GuidedTaskNotifications } from './components/GuidedTaskNotifications'
+import { OpenShiftLocationDialog } from './components/OpenShiftLocationDialog'
+import { SchedulePage } from './components/SchedulePage'
+import { SettingsPage } from './components/SettingsPage'
+import { StartPage } from './components/StartPage'
+import { WorkersPage } from './components/WorkersPage'
+import { replacementModels } from './data/seed'
+import { guidedTasks } from './data/guidedTasks'
+import { canAccessLocalStorage, clearDemoStorage } from './data/storage'
+import { generateExampleData } from './data/exampleData'
 import { useHashNavigation } from './hooks/useHashNavigation'
+import { useGuidedTaskProgress } from './hooks/useGuidedTaskProgress'
+import { useSchedulingData } from './hooks/useSchedulingData'
+import { searchDemoData } from './domain/demoSearch'
+import { addDays, weekLabel } from './domain/demoDates'
+import { hasAssignableWorker } from './domain/shiftEligibility'
+import type { Absence, Location, ReplacementModel, Shift, Worker } from './domain/types'
 
-function App() {
+export default function App() {
   const [seed] = useState(() => generateExampleData(new Date()))
-  const [initial] = useState(() => initialDemoState(seed))
-  const [snapshot, setSnapshot] = useState<DemoSnapshot>(initial.snapshot)
-  const [orders, setOrders] = useState<CleaningOrder[]>(initial.orders)
-  const [storageNotice, setStorageNotice] = useState(initial.notice)
-  const [selectedDate, setSelectedDate] = useState(seed.today)
-  const [viewMode, setViewMode] = useState<'location' | 'worker'>('location')
-  const [changeLog, setChangeLog] = useState<ChangeLogEntry[]>([])
-  const [editing, setEditing] = useState<Shift | null>(null)
-  const [isNew, setIsNew] = useState(false)
-  const [validationMessage, setValidationMessage] = useState('')
-  const [profileOpen, setProfileOpen] = useState(false)
-  const [showLog, setShowLog] = useState(false)
+  const [currentLocations, setCurrentLocations] = useState<Location[]>(seed.locations)
+  const initialSelection = useMemo(() => {
+    const assignableShift = seed.shifts.find(shift =>
+      (shift.status === 'missing' || shift.status === 'unhandled') &&
+      shift.date >= seed.today &&
+      shift.date <= addDays(seed.today, 6) &&
+      hasAssignableWorker(shift, seed.workers, seed.shifts, seed.locations, replacementModels[0]),
+    )
+    const shift = assignableShift ?? seed.shifts.find(item =>
+      (item.status === 'missing' || item.status === 'unhandled') &&
+      seed.locations.find(location => location.id === item.locationId)?.regionName === 'Helsinki Itä',
+    ) ?? null
+    return { area: seed.locations.find(location => location.id === shift?.locationId)?.regionName ?? 'Helsinki Itä', shift }
+  }, [seed])
+
+  const [workers, setWorkers] = useState<Worker[]>(seed.workers)
+  const [shifts, setShifts] = useState<Shift[]>(seed.shifts)
+  const [absences, setAbsences] = useState<Absence[]>([])
+  const [activeDate, setActiveDate] = useState(seed.today)
+  const [selectedArea, setSelectedArea] = useState(initialSelection.area)
+  const [selectedShift, setSelectedShift] = useState<Shift | null>(initialSelection.shift)
+  const [detailLocation, setDetailLocation] = useState<Location | null>(null)
+  const [detailShift, setDetailShift] = useState<Shift | null>(null)
+  const [search, setSearch] = useState('')
+  const [workerPage, setWorkerPage] = useState(1)
+  const [customerPage, setCustomerPage] = useState(1)
+  const [absenceOpen, setAbsenceOpen] = useState(false)
+  const [absenceWorkerId, setAbsenceWorkerId] = useState('')
+  const [absenceStart, setAbsenceStart] = useState(seed.today)
+  const [absenceEnd, setAbsenceEnd] = useState(seed.today)
+  const [dragError, setDragError] = useState('')
+  const [resetError, setResetError] = useState('')
+  const [models, setModels] = useState<ReplacementModel[]>(replacementModels)
+  const [openInfoId, setOpenInfoId] = useState<string | null>(null)
+  const [activeModelId, setActiveModelId] = useState('perus')
   const { activePage, navigateToPage } = useHashNavigation()
-  const [weeklyOrderId, setWeeklyOrderId] = useState<string | null>(null)
-  const [sicknessWorkerId, setSicknessWorkerId] = useState('')
-  const [sicknessOpen, setSicknessOpen] = useState(false)
-  const [demoGuideOpen, setDemoGuideOpen] = useState(shouldShowDemoGuide)
-  const sicknessDialogRef = useRef<HTMLDialogElement>(null)
-  const shiftDialogRef = useRef<HTMLDialogElement>(null)
-  useModalDialog(sicknessOpen, sicknessDialogRef)
-  useModalDialog(Boolean(editing), shiftDialogRef)
-
-  const dayShifts = useMemo(
-    () => snapshot.shifts.filter(shift => shift.date === selectedDate),
-    [snapshot.shifts, selectedDate],
-  )
-  const visibleShifts = useMemo(() => {
-    return [...dayShifts].sort((a, b) => {
-      if (viewMode === 'worker') {
-        const aName = snapshot.workers.find(worker => worker.id === a.workerId)?.name ?? 'Ei tekijää'
-        const bName = snapshot.workers.find(worker => worker.id === b.workerId)?.name ?? 'Ei tekijää'
-        return aName.localeCompare(bName, 'fi')
-      }
-      const aLocation = locations.find(location => location.id === a.locationId)?.name ?? ''
-      const bLocation = locations.find(location => location.id === b.locationId)?.name ?? ''
-      return aLocation.localeCompare(bLocation, 'fi')
-    })
-  }, [dayShifts, snapshot.workers, viewMode])
-
-  function persistSnapshot(next: DemoSnapshot) {
-    if (!saveDemo(STORAGE_KEY, next)) {
-      setStorageNotice('Selaimen tallennustila ei ole käytettävissä. Muutokset eivät säily sivun päivityksen jälkeen.')
-    }
-  }
-
-  function persistOrders(next: CleaningOrder[]) {
-    if (!saveDemo(ORDERS_KEY, next)) {
-      setStorageNotice('Selaimen tallennustila ei ole käytettävissä. Muutokset eivät säily sivun päivityksen jälkeen.')
-    }
-  }
-
-  function commit(nextWorkers: Worker[], nextShifts: Shift[], message: string, reason: string) {
-    const next: DemoSnapshot = { workers: nextWorkers, shifts: nextShifts }
-    const entry: ChangeLogEntry = {
-      id: crypto.randomUUID(),
-      at: new Date().toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' }),
-      message,
-      reason,
-      snapshot: copySnapshot(snapshot),
-      orders: structuredClone(orders),
-    }
-    setChangeLog(current => [entry, ...current])
-    setSnapshot(next)
-    persistSnapshot(next)
-  }
-
+  const { progress, notifications, recordEvent, resetProgress } = useGuidedTaskProgress()
+  const activeModel = models.find(model => model.id === activeModelId) ?? models[0]
+  const filteredBySearch = useMemo(() => searchDemoData(search, workers, currentLocations), [currentLocations, search, workers])
   const {
-    markSick,
-    acceptReplacement,
-    markUnhandled,
-    saveShift,
-    deleteShift,
-    openNew,
-    openEdit,
-    updatePreferences,
-  } = createScheduleActions({
-    snapshot,
-    selectedDate,
-    editing,
-    isNew,
-    locations,
-    setEditing,
-    setIsNew,
-    setValidationMessage,
-    commit,
+    areaNames,
+    weekShifts,
+    visibleOpenShifts,
+    workerRows,
+    customerRows,
+    candidateIssues,
+    rankedAreaCandidates,
+    settingsPreviewShift,
+    settingsPreviewLocation,
+    settingsPreviewCandidates,
+  } = useSchedulingData({
+    activeDate,
+    selectedArea,
+    selectedShift,
+    workers,
+    shifts,
+    absences,
+    locations: currentLocations,
+    seedShifts: seed.shifts,
+    activeModel,
+    searchResults: filteredBySearch,
+    isSearching: Boolean(search.trim()),
   })
 
-  function undoLast() {
-    const next = undoLastChange({ snapshot, orders, log: changeLog })
-    if (next.log === changeLog) return
-    setSnapshot(next.snapshot)
-    setOrders(next.orders)
-    persistSnapshot(next.snapshot)
-    persistOrders(next.orders)
-    setChangeLog(next.log)
+  useEffect(() => {
+    if (!openInfoId) return
+    function closeInfo(event: PointerEvent) {
+      const info = document.getElementById(`info-${openInfoId}`)
+      if (event.target instanceof Node && !info?.contains(event.target)) setOpenInfoId(null)
+    }
+    document.addEventListener('pointerdown', closeInfo)
+    return () => document.removeEventListener('pointerdown', closeInfo)
+  }, [openInfoId])
+
+  function toggleInfo(id: string) {
+    setOpenInfoId(current => current === id ? null : id)
+  }
+
+  function updateSearch(value: string) {
+    setSearch(value)
+    const results = searchDemoData(value, workers, currentLocations)
+    const resultCount = results ? results.workers.length + results.locations.length : 0
+    if (resultCount > 0) recordEvent({ type: 'search-results-found', resultCount })
+  }
+
+  function updateModels(next: ReplacementModel[]) {
+    setModels(next)
+  }
+
+  function changeActiveModel(id: string) {
+    if (id === activeModelId) return
+    setActiveModelId(id)
+    recordEvent({ type: 'model-changed' })
+  }
+
+  function updateScoreWeight(key: keyof ReplacementModel['weights'], value: number) {
+    if (activeModel.weights[key] === value) return
+    updateModels(models.map(model => model.id === activeModel.id
+      ? { ...model, weights: { ...model.weights, [key]: value } }
+      : model))
+    recordEvent({ type: 'score-slider-moved' })
+  }
+
+  function assignShift(worker: Worker, shift: Shift) {
+    const issues = candidateIssues(worker, shift)
+    if (issues.length) {
+      setDragError(issues.join('. '))
+      return
+    }
+    const isOpenShift = shifts.some(item =>
+      item.id === shift.id && (item.status === 'missing' || item.status === 'unhandled'),
+    )
+    setShifts(current => current.map(item => item.id === shift.id
+      ? { ...item, date: shift.date, workerId: worker.id, status: 'resolved', note: `Siirto: ${worker.name}` }
+      : item))
+    setSelectedShift(null)
+    setDragError('')
+    if (isOpenShift) recordEvent({ type: 'open-shift-assigned', shiftId: shift.id, workerId: worker.id })
+  }
+
+  function removeLocation(location: Location) {
+    if (!window.confirm(`Poistetaanko ${location.customerName ?? location.name} ja kaikki siihen liittyvät vuorot demosta?`)) return
+    setCurrentLocations(current => current.filter(item => item.id !== location.id))
+    setShifts(current => current.filter(shift => shift.locationId !== location.id))
+    setSelectedShift(current => current?.locationId === location.id ? null : current)
+    setDetailLocation(null)
+    setDetailShift(null)
   }
 
   function resetDemo() {
-    const resetSeed = generateExampleData(new Date())
-    const next = { workers: resetSeed.workers, shifts: resetSeed.shifts }
-    setSnapshot(next)
-    setOrders(resetSeed.orders)
-    setChangeLog([])
-    setSelectedDate(resetSeed.today)
-    setValidationMessage('')
-    setEditing(null)
-    setSicknessOpen(false)
-    setSicknessWorkerId('')
-    setDemoGuideOpen(true)
-    setStorageNotice(clearDemoStorage()
-      ? ''
-      : 'Selaimen tallennustilaa ei voitu tyhjentää. Nollaus näkyy tässä välilehdessä, mutta tallennetut tiedot voivat palautua päivityksen jälkeen.')
-  }
-
-  function dismissDemoGuide() {
-    setDemoGuideOpen(false)
-    try {
-      localStorage.setItem(DEMO_STORAGE_KEYS.guideDismissed, 'true')
-    } catch {
-      setStorageNotice('Ohje piilotettiin tässä välilehdessä, mutta selaimen tallennustilaan ei voitu tallentaa valintaa.')
+    if (!window.confirm('Nollataanko demo? Kaikki tekemäsi muutokset poistetaan ja alkuperäinen demodata palautetaan.')) return
+    if (!clearDemoStorage()) {
+      if (!canAccessLocalStorage()) {
+        window.location.reload()
+        return
+      }
+      setResetError('Demomuutoksia ei voitu palauttaa. Selaimen tallennustilaa ei voitu tyhjentää.')
+      return
     }
+    window.location.reload()
   }
 
-  function openSicknessDialog() {
-    setSicknessWorkerId('')
-    setSicknessOpen(true)
+  function reportAbsence() {
+    if (!absenceWorkerId) return
+    const absence: Absence = {
+      id: `absence-${Date.now()}`,
+      workerId: absenceWorkerId,
+      startDate: absenceStart,
+      endDate: absenceEnd,
+      reason: 'sairaus',
+    }
+    setAbsences(current => [...current, absence])
+    setWorkers(current => current.map(worker =>
+      worker.id === absenceWorkerId ? { ...worker, sick: true } : worker,
+    ))
+    setShifts(current => current.map(shift =>
+      shift.workerId === absenceWorkerId && shift.date >= absenceStart && shift.date <= absenceEnd
+        ? { ...shift, workerId: null, status: 'missing' }
+        : shift,
+    ))
+    setAbsenceOpen(false)
+    recordEvent({ type: 'absence-recorded' })
   }
-
-  function saveOrders(nextOrders: CleaningOrder[]) {
-    setOrders(nextOrders)
-    persistOrders(nextOrders)
-  }
-
-  function toEndTime(startTime: string, duration: number) {
-    const [h, m] = startTime.split(':').map(Number)
-    const total = h * 60 + m + Math.round(duration * 60)
-    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
-  }
-
-  const { saveOrder, deleteOrder } = createOrderActions({
-    orders,
-    snapshot,
-    locations,
-    setSnapshot,
-    persistSnapshot,
-    saveOrders,
-    toEndTime,
-    commit,
-  })
-
-  const {
-    getOrderAvailability,
-    createAutomaticShifts,
-    createShiftFromOrder,
-    openShiftFromOrder,
-  } = createOrderShiftActions({
-    snapshot,
-    orders,
-    locations,
-    setSnapshot,
-    persistSnapshot,
-    saveOrders,
-    commit,
-    toEndTime,
-    setSelectedDate,
-    navigateToPage,
-    setEditing,
-  })
-
-  const missingShifts = dayShifts.filter(shift => shift.status === 'missing')
-  const sicknessWorker = snapshot.workers.find(worker => worker.id === sicknessWorkerId)
-  const sicknessAffected = sicknessWorker
-    ? dayShifts.filter(shift => shift.workerId === sicknessWorker.id)
-    : []
 
   return (
-    <div className="min-h-screen bg-canvas text-ink">
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      {activePage !== 'home' && <p className="sr-only">Demoympäristö, kaikki tiedot ovat keksittyjä. Kirjautumista ei tarvita.</p>}
       <AppChrome
         activePage={activePage}
         navigateToPage={navigateToPage}
-        resetDemo={resetDemo}
-        profileOpen={profileOpen}
-        onProfileToggle={() => setProfileOpen(open => !open)}
-        storageNotice={storageNotice}
-        onDismissStorage={() => setStorageNotice('')}
-        validationMessage={validationMessage}
-        isEditing={Boolean(editing)}
-        demoGuideOpen={demoGuideOpen}
-        onShowDemoGuide={() => setDemoGuideOpen(true)}
-        onDismissDemoGuide={dismissDemoGuide}
+        search={search}
+        onSearchChange={updateSearch}
+        searchResultCount={filteredBySearch ? filteredBySearch.workers.length + filteredBySearch.locations.length : null}
+        weekLabel={weekLabel(activeDate)}
+        onPreviousWeek={() => setActiveDate(date => addDays(date, -7))}
+        onNextWeek={() => setActiveDate(date => addDays(date, 7))}
+        models={models}
+        activeModelId={activeModel.id}
+        onModelChange={changeActiveModel}
+        onOpenAbsence={() => setAbsenceOpen(true)}
+        onResetDemo={resetDemo}
       />
-
-      {activePage === 'preferences' ? (
-        <PreferencePage workers={snapshot.workers} onChange={updatePreferences} />
-      ) : activePage === 'weekly' ? (
-        <WeeklyPage
-          workers={snapshot.workers}
-          shifts={snapshot.shifts}
-          locations={locations}
-          orders={orders}
-          onOpenShift={(shift) => {
-            setSelectedDate(shift.date)
-            setEditing({ ...shift })
-            navigateToPage('schedule')
-          }}
-          onOpenOrder={(orderId) => {
-            setWeeklyOrderId(orderId)
-            navigateToPage('orders')
-          }}
-        />
-      ) : activePage === 'orders' ? (
-        <OrdersPage
-          orders={orders}
-          workers={snapshot.workers}
-          onSave={saveOrder}
-          onDelete={deleteOrder}
-          onCreateShift={createShiftFromOrder}
-          onOpenShift={openShiftFromOrder}
-          getAvailability={getOrderAvailability}
-          locations={locations}
-          onCreateAutomatic={createAutomaticShifts}
-          initialOrderId={weeklyOrderId}
-        />
-      ) : (
-        <SchedulePage
-          selectedDate={selectedDate}
-          onSelectDate={setSelectedDate}
-          onOpenSicknessDialog={openSicknessDialog}
-          onCreateShift={openNew}
-          viewMode={viewMode}
-          onViewModeChange={setViewMode}
-          showLog={showLog}
-          onToggleLog={() => setShowLog(value => !value)}
-          visibleShifts={visibleShifts}
-          missingShifts={missingShifts}
-          shifts={snapshot.shifts}
-          workers={snapshot.workers}
-          locations={locations}
-          changeLog={changeLog}
-          onEditShift={openEdit}
-          onAcceptReplacement={acceptReplacement}
-          onMarkUnhandled={markUnhandled}
-          onUndoLast={undoLast}
+      {activePage === 'home' && (
+        <StartPage
+          tasks={guidedTasks}
+          taskProgress={progress}
+          workerCount={workers.length}
+          locationCount={currentLocations.length}
+          openShiftCount={shifts.filter(shift => shift.status === 'missing' || shift.status === 'unhandled').length}
+          onResetTasks={resetProgress}
+          navigateToPage={navigateToPage}
         />
       )}
-
-      <ShiftDialogs
-        sicknessOpen={sicknessOpen}
-        sicknessDialogRef={sicknessDialogRef}
-        sicknessWorkerId={sicknessWorkerId}
-        onSicknessWorkerChange={setSicknessWorkerId}
-        onSicknessOpenChange={setSicknessOpen}
-        workers={snapshot.workers}
-        sicknessWorker={sicknessWorker}
-        sicknessAffected={sicknessAffected}
-        selectedDate={selectedDate}
-        locations={locations}
-        onMarkSick={markSick}
-        editing={editing}
-        shiftDialogRef={shiftDialogRef}
-        isNew={isNew}
-        validationMessage={validationMessage}
-        onSaveShift={saveShift}
-        onEditingChange={setEditing}
-        onDeleteShift={deleteShift}
-      />
+      {activePage === 'schedule' && (
+        <SchedulePage
+          areaNames={areaNames}
+          selectedArea={selectedArea}
+          onAreaChange={setSelectedArea}
+          filteredBySearch={filteredBySearch}
+          weekShifts={weekShifts}
+          shifts={shifts}
+          activeDate={activeDate}
+          currentLocations={currentLocations}
+          visibleOpenShifts={visibleOpenShifts}
+          selectedShift={selectedShift}
+          onSelectShift={setSelectedShift}
+          onOpenLocation={(location, shift) => { setDetailLocation(location); setDetailShift(shift) }}
+          onAssignShift={assignShift}
+          candidateIssues={candidateIssues}
+          rankedCandidates={rankedAreaCandidates}
+          dragError={dragError}
+        />
+      )}
+      {activePage === 'workers' && (
+        <WorkersPage
+          workers={workers}
+          rows={workerRows}
+          shifts={shifts}
+          activeDate={activeDate}
+          selectedArea={selectedArea}
+          areaNames={areaNames}
+          page={workerPage}
+          onAreaChange={setSelectedArea}
+          onPageChange={setWorkerPage}
+        />
+      )}
+      {activePage === 'orders' && (
+        <CustomersPage
+          locations={currentLocations}
+          rows={customerRows}
+          workers={workers}
+          selectedArea={selectedArea}
+          areaNames={areaNames}
+          page={customerPage}
+          onAreaChange={setSelectedArea}
+          onPageChange={setCustomerPage}
+          onOpenDetails={location => { setDetailLocation(location); setDetailShift(null) }}
+        />
+      )}
+      {activePage === 'settings' && (
+        <SettingsPage
+          models={models}
+          activeModelId={activeModelId}
+          activeModel={activeModel}
+          onChangeModel={changeActiveModel}
+          onUpdateModels={updateModels}
+          onUpdateScoreWeight={updateScoreWeight}
+          openInfoId={openInfoId}
+          onToggleInfo={toggleInfo}
+          previewShift={settingsPreviewShift}
+          previewLocation={settingsPreviewLocation}
+          previewCandidates={settingsPreviewCandidates}
+        />
+      )}
+      {resetError && <div role="alert" className="fixed right-4 top-[80px] z-[60] rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-800">{resetError}</div>}
+      {detailLocation && (
+        <OpenShiftLocationDialog
+          location={detailLocation}
+          shift={detailShift ?? undefined}
+          onClose={() => { setDetailLocation(null); setDetailShift(null) }}
+          onRemove={() => removeLocation(detailLocation)}
+        />
+      )}
+      <GuidedTaskNotifications notifications={notifications} />
+      {absenceOpen && (
+        <AbsenceDialog
+          workers={workers}
+          workerId={absenceWorkerId}
+          startDate={absenceStart}
+          endDate={absenceEnd}
+          onWorkerChange={setAbsenceWorkerId}
+          onStartDateChange={setAbsenceStart}
+          onEndDateChange={setAbsenceEnd}
+          onCancel={() => setAbsenceOpen(false)}
+          onSave={reportAbsence}
+        />
+      )}
     </div>
   )
 }
-
-export default App

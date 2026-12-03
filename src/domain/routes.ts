@@ -1,15 +1,17 @@
-export type AppPage = 'schedule' | 'preferences' | 'orders' | 'weekly'
+export type AppPage = 'home' | 'schedule' | 'workers' | 'orders' | 'settings'
 
 const pageHashes: Record<AppPage, string> = {
+  home: '#/aloitus',
   schedule: '#/',
-  preferences: '#/preferences',
+  workers: '#/workers',
   orders: '#/orders',
-  weekly: '#/weekly',
+  settings: '#/settings',
 }
 
 export function pageFromHash(hash: string): AppPage {
+  if (!hash) return 'home'
   const page = Object.entries(pageHashes).find(([, value]) => value === hash)?.[0]
-  return page === 'preferences' || page === 'orders' || page === 'weekly' ? page : 'schedule'
+  return page === 'home' || page === 'workers' || page === 'orders' || page === 'settings' ? page : 'schedule'
 }
 
 export function hashForPage(page: AppPage): string {

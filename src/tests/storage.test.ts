@@ -1,52 +1,25 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearDemoStorage, DEMO_STORAGE_KEYS, loadDemo, saveDemo, STORAGE_VERSION } from '../data/storage'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { clearDemoStorage, GUIDED_TASK_EVENTS_KEY } from '../data/storage'
 
-const isString = (value: unknown): value is string => typeof value === 'string'
-
-describe('versioned demo storage', () => {
+describe('demon nollaus', () => {
   beforeEach(() => {
     localStorage.clear()
   })
 
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
-  it('saves and loads a versioned value', () => {
-    expect(saveDemo('test', 'demo')).toBe(true)
-    expect(JSON.parse(localStorage.getItem('test') ?? '{}')).toEqual({
-      version: STORAGE_VERSION,
-      data: 'demo',
-    })
-    expect(loadDemo('test', 'fallback', isString)).toEqual({ data: 'demo', recovered: false })
-  })
-
-  it('recovers the fallback from malformed or obsolete saved data', () => {
-    localStorage.setItem('test', '{bad json')
-    expect(loadDemo('test', 'fallback', isString)).toEqual({ data: 'fallback', recovered: true })
-
-    localStorage.setItem('test', JSON.stringify({ version: STORAGE_VERSION - 1, data: 'old' }))
-    expect(loadDemo('test', 'fallback', isString)).toEqual({ data: 'fallback', recovered: true })
-  })
-
-  it('uses the fallback and reports failed writes when storage is unavailable', () => {
-    vi.stubGlobal('localStorage', {
-      getItem: () => { throw new Error('Storage disabled') },
-      setItem: () => { throw new Error('Storage disabled') },
-    })
-
-    expect(loadDemo('test', 'fallback', isString)).toEqual({ data: 'fallback', recovered: true })
-    expect(saveDemo('test', 'demo')).toBe(false)
-  })
-
-  it('clears only the application storage keys', () => {
-    saveDemo(DEMO_STORAGE_KEYS.workforce, 'workers')
-    saveDemo(DEMO_STORAGE_KEYS.orders, 'orders')
+  it('poistaa tehtävätapahtumat ja vanhat tallennusavaimet mutta säilyttää muut tiedot', () => {
+    localStorage.setItem(GUIDED_TASK_EVENTS_KEY, '[{"type":"absence-recorded"}]')
+    localStorage.setItem('kotova-guided-task-progress', '["report-absence"]')
+    localStorage.setItem('kotova-workforce-demo', 'old workers')
+    localStorage.setItem('kotova-cleaning-orders', 'old orders')
+    localStorage.setItem('kotova-replacement-models', 'old models')
     localStorage.setItem('unrelated', 'keep')
 
     expect(clearDemoStorage()).toBe(true)
-    expect(localStorage.getItem(DEMO_STORAGE_KEYS.workforce)).toBeNull()
-    expect(localStorage.getItem(DEMO_STORAGE_KEYS.orders)).toBeNull()
+    expect(localStorage.getItem(GUIDED_TASK_EVENTS_KEY)).toBeNull()
+    expect(localStorage.getItem('kotova-guided-task-progress')).toBeNull()
+    expect(localStorage.getItem('kotova-workforce-demo')).toBeNull()
+    expect(localStorage.getItem('kotova-cleaning-orders')).toBeNull()
+    expect(localStorage.getItem('kotova-replacement-models')).toBeNull()
     expect(localStorage.getItem('unrelated')).toBe('keep')
   })
 })
