@@ -1,4 +1,3 @@
-import { createSeedOrders } from './orders'
 import { createSeedWorkers, locations } from './seed'
 import { createSeedShifts } from './shifts'
 import { getCurrentWeekMonday } from './demoDates'
@@ -6,9 +5,8 @@ import { getCurrentWeekMonday } from './demoDates'
 export function generateExampleData(referenceDate: Date) {
   return {
     today: getCurrentWeekMonday(referenceDate),
-    workers: createSeedWorkers(referenceDate),
+    workers: createSeedWorkers(),
     shifts: createSeedShifts(referenceDate),
-    orders: createSeedOrders(referenceDate),
     locations,
   }
 }

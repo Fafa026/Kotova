@@ -65,7 +65,6 @@
   --font-size-2xl: 1.5rem;
   --font-size-3xl: 1.875rem;
   --font-size-tiny: 0.625rem;
-  --font-size-print: 0.5rem;
 
   font-family: var(--font-system);
   font-synthesis: none;
@@ -179,17 +178,6 @@ textarea[aria-invalid="true"] {
   background-color: var(--palette-red-50);
 }
 
-.order-editor-fields > label {
-  min-width: 0;
-}
-
-.order-editor-fields > label > input:not([type="checkbox"]),
-.order-editor-fields > label > select,
-.order-editor-fields > label > textarea {
-  width: 100%;
-  min-width: 0;
-}
-
 dialog::backdrop {
   background: var(--dialog-backdrop);
   backdrop-filter: blur(2px);
@@ -224,16 +212,6 @@ dialog::backdrop {
   main {
     max-width: none !important;
     padding: 0 !important;
-  }
-
-  .weekly-table {
-    font-size: var(--font-size-print);
-    table-layout: fixed;
-  }
-
-  .weekly-table th,
-  .weekly-table td {
-    break-inside: avoid;
   }
 
   body {

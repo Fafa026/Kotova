@@ -5,11 +5,15 @@ interface AppChromeProps {
   navigateToPage: (page: AppPage) => void
   search: string
   onSearchChange: (value: string) => void
+  searchResultCount: number | null
   weekLabel: string
   onPreviousWeek: () => void
   onNextWeek: () => void
-  modelName: string
+  models: { id: string; name: string }[]
+  activeModelId: string
+  onModelChange: (id: string) => void
   onOpenAbsence: () => void
+  onResetDemo: () => void
 }
 
 export function AppChrome({
@@ -17,17 +21,21 @@ export function AppChrome({
   navigateToPage,
   search,
   onSearchChange,
+  searchResultCount,
   weekLabel,
   onPreviousWeek,
   onNextWeek,
-  modelName,
+  models,
+  activeModelId,
+  onModelChange,
   onOpenAbsence,
+  onResetDemo,
 }: AppChromeProps) {
   const nav: [AppPage, string][] = [
+    ['home', 'Aloitus'],
     ['schedule', 'Työvuorolista'],
     ['workers', 'Työntekijät'],
     ['orders', 'Kohteet'],
-    ['areas', 'Alueet'],
     ['settings', 'Asetukset'],
   ]
 
@@ -47,7 +55,7 @@ export function AppChrome({
               key={page}
               type="button"
               onClick={() => navigateToPage(page)}
-              className={`flex w-full items-center rounded-lg px-3 py-3 text-left text-sm font-bold ${activePage === page ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`}
+              className={`flex w-full items-center rounded-lg px-3 py-3 text-left text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 ${activePage === page ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`}
             >
               {label}
             </button>
@@ -67,16 +75,24 @@ export function AppChrome({
         <input
           value={search}
           onChange={event => onSearchChange(event.target.value)}
-          className="h-10 w-full max-w-[520px] rounded-lg border border-slate-200 bg-slate-50 px-4 text-sm"
+          className="h-10 w-full max-w-[520px] rounded-lg border border-slate-200 bg-slate-50 px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           placeholder="Hae työntekijää, asiakasta, osoitetta tai postinumeroa"
         />
-        <div className="flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2">
+        {searchResultCount !== null && (
+          <span aria-live="polite" className="shrink-0 text-xs font-bold text-slate-600">
+            {searchResultCount} hakutulosta
+          </span>
+        )}
+        <div className="hidden shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2 xl:flex">
           <button type="button" onClick={onPreviousWeek} className="h-8 px-2 text-slate-500" aria-label="Edellinen viikko">‹</button>
           <span className="min-w-[120px] text-center text-sm font-bold">{weekLabel}</span>
           <button type="button" onClick={onNextWeek} className="h-8 px-2 text-slate-500" aria-label="Seuraava viikko">›</button>
         </div>
-        <button type="button" className="h-10 shrink-0 rounded-lg border border-slate-200 px-3 text-sm font-bold text-slate-700">{modelName}</button>
-        <button type="button" onClick={onOpenAbsence} className="h-10 shrink-0 rounded-lg bg-red-600 px-4 text-sm font-black text-white shadow-sm">Ilmoita poissaolo</button>
+        <select aria-label="Aktiivinen asetusmalli" value={activeModelId} onChange={event => onModelChange(event.target.value)} className="hidden h-10 shrink-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 xl:block">
+          {models.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}
+        </select>
+        <button type="button" onClick={onOpenAbsence} className="h-10 shrink-0 rounded-lg bg-red-600 px-4 text-sm font-black text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2">Ilmoita poissaolo</button>
+        <button type="button" onClick={onResetDemo} className="h-10 shrink-0 rounded-lg border border-slate-300 bg-white px-4 text-sm font-black text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2">Nollaa demo</button>
       </header>
     </>
   )
